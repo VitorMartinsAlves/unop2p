@@ -42,27 +42,27 @@
     "sha256": "da2ff904fa2f5d5acf6a022ec77af8d96ea4c8d8e1e7e5096ca893a0ca7de452"
   },
   "pool": {
-    "source": "https://www.innerscene.com/tools/library/3d-parts/pool-table-sports-equipment-d28284c5",
+    "source": "https://grab3d.com/models/sports/pool-table/",
     "license": "CC0",
-    "bytes": 239392,
-    "sha256": "d72adbd4cabe2aa8b7dddb44bf822333203a690f4b69c43f17e2a2c33c60e00d"
+    "bytes": 893008,
+    "sha256": "5278d8e04a8b4add07d8d5feab776ac230c8f53d7f2660712ac77d4f5abcee87"
   },
   "cooler": {
-    "source": "https://www.innerscene.com/tools/library/3d-parts/single-glass-door-beverage-cooler-06e185cc",
+    "source": "https://grab3d.com/models/props/drink-cooler-outdoor/",
     "license": "CC0",
-    "bytes": 233344,
-    "sha256": "68f898cc25b7f50c4fba030b990a5602feea2789616754b7f73541bee07e25ce"
+    "bytes": 1377872,
+    "sha256": "fce067be3e9d1b8be5ed79659618e390d567fb8468633bbe040ac155dc34c565"
   },
   "counter": {
-    "source": "https://www.innerscene.com/tools/library/3d-parts/straight-bar-counter-3-m-with-foot-rail-and-fridges-f66e00fd",
+    "source": "https://grab3d.com/models/furniture/tavern-bar-counter/",
     "license": "CC0",
-    "bytes": 238528,
-    "sha256": "23c74b1046e0ce73224c25c81d558ab101421588ac13630a8130c473bc4278d9"
+    "bytes": 1517544,
+    "sha256": "f3426cf481229a2b788fc2aa09638c7845b4e01c4c27d0351ddf11743fdd20eb"
   },
-  "beer": {
-    "source": "https://www.innerscene.com/tools/library/3d-parts/beer-bottle-original-drink-vessel-1b0eeeac",
+  "glass": {
+    "source": "https://grab3d.com/models/food/dinner-plate/",
     "license": "CC0",
-    "bytes": 229024,
-    "sha256": "2233f87748a1052cc321885df5e9827df71ca8ab9d2e8789a216f9ec122a5204"
+    "bytes": 779408,
+    "sha256": "33e455e66b297a323cf38cd8f7389d2e4d202308fa182fccdba92bf061dfe48b"
   }
 }
