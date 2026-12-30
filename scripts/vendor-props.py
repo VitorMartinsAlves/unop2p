@@ -111,8 +111,12 @@ def main():
             path=TEXTURES/(name+"-"+channel+".jpg")
             data=path.read_bytes() if path.exists() else b""
             if not data.startswith(b"\xff\xd8"):
-                entry=meta[channel]["1k"]["jpg"]
-                data=fetch(entry["url"])
+                keys={k.lower():k for k in meta}
+                aliases={"diff":("diff","diffuse","color"),"nor_gl":("nor_gl","normal_gl","normal"),"rough":("rough","roughness")}
+                key=next((keys[k] for k in aliases[channel] if k in keys),None)
+                entry=meta.get(key,{}).get("1k",{}).get("jpg",{}) if key else {}
+                url=entry.get("url") or ("https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/"+aid+"/"+aid+"_"+channel+"_1k.jpg")
+                data=fetch(url)
                 if not data.startswith(b"\xff\xd8"): raise ValueError("Invalid JPEG "+name+" "+channel)
                 path.write_bytes(data)
             record["files"][path.name]={"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest()}
