@@ -12,11 +12,11 @@ POLY = {
     "tv": "television_02",
     "bottles": "wine_bottles_01",
 }
-INNER = {
-    "pool": "pool-table-sports-equipment-d28284c5",
-    "cooler": "single-glass-door-beverage-cooler-06e185cc",
-    "counter": "straight-bar-counter-3-m-with-foot-rail-and-fridges-f66e00fd",
-    "beer": "beer-bottle-original-drink-vessel-1b0eeeac",
+GRAB = {
+    "pool": ("sports/pool-table", "pool-table/pool-table-light.glb"),
+    "cooler": ("props/drink-cooler-outdoor", "drink-cooler-outdoor/drink-cooler-outdoor.glb"),
+    "counter": ("furniture/tavern-bar-counter", "tavern-bar-counter/tavern-bar-counter.glb"),
+    "glass": ("food/dinner-plate", "dinner-plate/dinner-plate-light.glb"),
 }
 def fetch(url):
     for attempt in range(3):
@@ -68,24 +68,26 @@ def pack_gltf(url, includes):
     return struct.pack("<4sII",b"glTF",2,28+len(j)+len(binary)) + struct.pack("<I4s",len(j),b"JSON") + j + struct.pack("<I4s",len(binary),b"BIN\0") + binary
 
 def valid(blob):
-    return len(blob)>1000 and blob[:4]==b"glTF" and struct.unpack_from("<II",blob,4)==(2,len(blob))
+    if not (len(blob)>1000 and blob[:4]==b"glTF" and struct.unpack_from("<II",blob,4)==(2,len(blob))): return False
+    length=struct.unpack_from("<I",blob,12)[0]
+    try:
+        doc=json.loads(blob[20:20+length])
+        return bool(doc.get("meshes")) and b"BULK DOWNLOADS ARE NOT ALLOWED" not in blob[:20+length]
+    except (ValueError,TypeError): return False
 def main():
     ROOT.mkdir(parents=True,exist_ok=True)
     manifest={}
-    for name, aid in {**POLY,**INNER}.items():
+    for name, aid in {**POLY,**GRAB}.items():
         path=ROOT/(name+".glb")
         data=path.read_bytes() if path.exists() else b""
-        source=("https://polyhaven.com/a/"+aid if name in POLY else "https://www.innerscene.com/tools/library/3d-parts/"+aid)
+        source=("https://polyhaven.com/a/"+aid if name in POLY else "https://grab3d.com/models/"+aid[0]+"/")
         if not valid(data):
             if name in POLY:
                 meta=json.loads(fetch("https://api.polyhaven.com/files/"+aid))
                 item=meta["gltf"]["1k"]["gltf"]
                 data=pack_gltf(item["url"],item.get("include",{}))
             else:
-                data=fetch("https://www.innerscene.com/api/library/"+aid+"/download")
-                if data.startswith(b"{"):
-                    obj=json.loads(data)
-                    data=fetch(obj.get("url") or obj["downloadUrl"])
+                data=fetch("https://grab3d.com/dl/"+aid[1])
             if not valid(data): raise ValueError("Invalid GLB from "+source)
             path.write_bytes(data)
         manifest[name]={"source":source,"license":"CC0","bytes":len(data),"sha256":hashlib.sha256(data).hexdigest()}
