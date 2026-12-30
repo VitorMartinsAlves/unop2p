@@ -25,3 +25,12 @@ test('invalid invitation is rejected before connecting',async({page})=>{
 test('mobile hand scrolls without horizontal page overflow and preserves controls',async({page})=>{await page.setViewportSize({width:360,height:740});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/unop2p/');await page.getByRole('button',{name:'Jogar contra o bot'}).click();await page.getByRole('button',{name:'Começar partida'}).click();const hand=page.locator('.hand-cards');await expect(hand.locator('.game-card')).toHaveCount(7);await expect(page.locator('.turn-banner')).toHaveText('Sua vez');expect(await hand.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);await hand.evaluate(el=>{el.scrollLeft=el.scrollWidth});await expect(hand.locator('.game-card').last()).toBeInViewport();await expect(page.locator('.motion-layer')).toBeHidden();});
 
 test('local privacy keeps the hand out of the interface until confirmed',async({page})=>{await page.goto('/unop2p/');await page.getByRole('button',{name:'Dois jogadores no mesmo dispositivo'}).click();await page.getByRole('button',{name:'Começar partida'}).click();await expect(page.getByRole('dialog',{name:'Passe o dispositivo'})).toBeVisible();await expect(page.locator('.hand-cards .game-card')).toHaveCount(0);await page.getByRole('button',{name:'Estou pronto para jogar'}).click();await expect(page.locator('.hand-cards .game-card')).toHaveCount(7);});
+
+
+test('room links expose social preview without JavaScript',async({request})=>{
+  for(const route of ['/unop2p/','/unop2p/?room=0123456789abcdef0123']){
+    const response=await request.get(route);expect(response.ok()).toBe(true);const html=await response.text();
+    expect(html).toContain('property="og:title"');expect(html).toContain('property="og:description"');expect(html).toContain('property="og:image" content="https://vitormartinsalves.github.io/unop2p/social-preview-v1.jpg"');
+  }
+  const artwork=await request.get('/unop2p/social-preview-v1.jpg');expect(artwork.ok()).toBe(true);expect(artwork.headers()['content-type']).toContain('image/jpeg');const bytes=await artwork.body();expect(bytes[0]).toBe(255);expect(bytes[1]).toBe(216);expect(bytes.length).toBeLessThan(300000);
+});
