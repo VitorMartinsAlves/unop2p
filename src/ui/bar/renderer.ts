@@ -2,10 +2,12 @@ import * as T from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {Sky} from 'three/addons/objects/Sky.js';
+import {createSpatialTable} from './tableGame';
+import type {SpatialActions,SpatialState} from './spatialTypes';
 
-export type SceneQuality='low'|'high';
-export type BarSceneHandle={dispose:()=>void;update:(playing:boolean,hue:string,eventKey:string)=>void};
-type Options={quality:SceneQuality;reduced:boolean;playing:boolean;hue:string;eventKey:string;onFailure:()=>void;onReady:()=>void};
+export type SceneQuality='low'|'medium'|'high'|'ultra';
+export type BarSceneHandle={dispose:()=>void;update:(playing:boolean,hue:string,eventKey:string,spatial:SpatialState|null)=>void};
+type Options={quality:SceneQuality;reduced:boolean;playing:boolean;hue:string;eventKey:string;onFailure:()=>void;onReady:()=>void;onModels:()=>void;spatial:SpatialState|null;actions:()=>SpatialActions};
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 function seeded(seed:number){return ()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};}
 
@@ -91,7 +93,7 @@ void main(){
 `;
 
 export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle{
-  const high=options.quality==='high';
+  const high=options.quality==='high'||options.quality==='ultra';const ultra=options.quality==='ultra',medium=options.quality==='medium';
   const renderer=new T.WebGLRenderer({alpha:false,antialias:false,powerPreference:'low-power'});
   renderer.debug.onShaderError=()=>{throw new Error('WebGL shader compilation failed');};
   renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
@@ -109,13 +111,14 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   const skyU=sky.material.uniforms;skyU.turbidity.value=8;skyU.rayleigh.value=1.45;skyU.mieCoefficient.value=.007;skyU.mieDirectionalG.value=.85;skyU.sunPosition.value.set(-.69,.085,-.73).normalize();
   scene.add(sky);
   const woodTex=woodTexture();
+  const normalCanvas=document.createElement('canvas');normalCanvas.width=normalCanvas.height=128;const normalCtx=normalCanvas.getContext('2d')!;const normalPixels=normalCtx.createImageData(128,128);const noise=seeded(993);for(let i=0;i<normalPixels.data.length;i+=4){normalPixels.data[i]=128+(noise()-.5)*22;normalPixels.data[i+1]=128+(noise()-.5)*22;normalPixels.data[i+2]=254;normalPixels.data[i+3]=255;}normalCtx.putImageData(normalPixels,0,0);const normalMap=new T.CanvasTexture(normalCanvas);normalMap.wrapS=normalMap.wrapT=T.RepeatWrapping;normalMap.repeat.set(3,3);normalMap.anisotropy=4;
   const mat=(color:T.ColorRepresentation,roughness=.72,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
   const timber=new T.MeshStandardMaterial({color:'#bd8b58',map:woodTex,roughness:.48,metalness:.02});
   const darkWood=new T.MeshStandardMaterial({color:'#634129',map:woodTex,roughness:.66});
   const honeyWood=new T.MeshStandardMaterial({color:'#d09d65',map:woodTex,roughness:.54});
   const metal=mat('#293635',.34,.82);
   const brass=mat('#bd8541',.27,.73);
-  const felt=mat('#d9a62a',.43);const plastic=mat('#e5b52f',.34);
+  const felt=mat('#d9a62a',.43);const plastic=mat('#e5b52f',.34);felt.normalMap=normalMap;felt.normalScale.set(.35,.35);plastic.normalMap=normalMap;plastic.normalScale.set(.20,.20);
   const stone=mat('#37433e',.77,.08);
   const tile=mat('#b19978',.51,.08);
   const soil=mat('#3e3027',.93);
@@ -162,7 +165,7 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   for(const x of [-8.2,8.2])box(scene,x,.1,0,.28,.15,14.6,stone);
   for(const z of [-7.2,7.2])box(scene,0,.1,z,16.6,.15,.26,stone);
   // Bar table: pedestal, four supports, polished wood, felt and brass inlay.
-  const table=new T.Group();scene.add(table);
+  const table=new T.Group();table.scale.set(.75,1,.75);scene.add(table);
   cyl(table,0,.23,0,1.22,1.37,.22,metal,48);
   cyl(table,0,.82,0,.25,.36,1.13,metal);
   ring(table,0,.5,0,.84,.045,brass);
@@ -174,7 +177,7 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   ring(table,0,1.38,0,2.35,.019,accentMat);
   // Chairs face the table; all geometry is generated locally.
   for(const phi of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
-    const chair=new T.Group();chair.position.set(Math.sin(phi)*3.25,0,Math.cos(phi)*3.25);chair.rotation.y=phi;scene.add(chair);
+    const chair=new T.Group();chair.position.set(Math.sin(phi)*2.43,0,Math.cos(phi)*2.43);chair.rotation.y=phi;scene.add(chair);
     box(chair,0,.82,0,1.12,.16,.94,plastic);
     for(const x of [-.39,.39])for(const z of [-.33,.35]){
       const leg=box(chair,x,.45,z,.13,.72,.13,plastic);leg.rotation.z=x>0?-.055:.055;
@@ -198,10 +201,11 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   box(scene,0,2.6,-7.45,17,5.2,.25,plaster);
   box(scene,7.9,2.6,0,.25,5.2,15,plaster);
   box(scene,0,5.28,-2.4,17,.2,10,plaster);
+  const tileBatch=new T.InstancedMesh(new T.BoxGeometry(1,1,1),wallTile,5*(31+25));let tileIndex=0;const tileTransform=new T.Object3D();wallTile.normalMap=normalMap;wallTile.normalScale.set(.27,.27);
   for(let row=0;row<5;row++){
-    for(let col=-15;col<=15;col++)box(scene,col*.52,.33+row*.5,-7.29,.49,.47,.035,wallTile,false);
-    for(let col=-12;col<=12;col++)box(scene,7.75,.33+row*.5,col*.56,.035,.47,.53,wallTile,false);
-  }
+    for(let col=-15;col<=15;col++){tileTransform.position.set(col*.52,.33+row*.5,-7.29);tileTransform.scale.set(.49,.47,.035);tileTransform.updateMatrix();tileBatch.setMatrixAt(tileIndex++,tileTransform.matrix);}
+    for(let col=-12;col<=12;col++){tileTransform.position.set(7.75,.33+row*.5,col*.56);tileTransform.scale.set(.035,.47,.53);tileTransform.updateMatrix();tileBatch.setMatrixAt(tileIndex++,tileTransform.matrix);}
+  }tileBatch.receiveShadow=true;scene.add(tileBatch);
   for(const z of [-6.9,-1.1,5.7])box(scene,-7.7,2.55,z,.30,5.1,.38,brick);
   box(scene,-7.7,4.82,0,.34,.6,14.7,darkWood);
   for(let i=0;i<5;i++)box(scene,-7.48,4.55+i*.1,0,.10,.07,14.5,honeyWood,false);
@@ -261,6 +265,19 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
     const bulb=new T.Mesh(new T.SphereGeometry(.18,16,12),lamps);bulb.position.set(x,3.91,-3.05);scene.add(bulb);
     const light=new T.SpotLight('#ffc374',34,12,Math.PI*.32,.6,2);light.position.set(x,4.08,-3.05);light.target.position.set(x*.25,0,-1.9);scene.add(light,light.target);
   }
+  // Additional original neighborhood-bar props: stacked returnable crates, CRT, pool table.
+  const crateMat=[mat('#ba4732',.62),mat('#d8a736',.56),mat('#588271',.67)];
+  for(let i=0;i<4;i++){const m=crateMat[i%3],x=-5.25,z=-3.95,y=.25+i*.47;
+    box(scene,x,y,z,.94,.43,.65,m);for(const k of [-1,1])box(scene,x+k*.31,y+.10,z+.333,.13,.15,.016,metal,false);box(scene,x,y+.17,z+.34,.80,.07,.055,m,false);}
+  const crt=mat('#777260',.61),screen= new T.MeshStandardMaterial({color:'#536f78',roughness:.25,emissive:'#2c4953',emissiveIntensity:.35});
+  box(scene,4.73,3.55,-6.72,1.18,.91,.70,crt);box(scene,4.64,3.57,-6.34,.78,.61,.08,screen);box(scene,5.16,3.57,-6.33,.15,.61,.09,darkWood);
+  const pool=new T.Group();pool.position.set(4.72,0,-2.94);pool.rotation.y=Math.PI/2;scene.add(pool);
+  const poolFelt=mat('#395d47',.86);box(pool,0,1.03,0,2.64,.27,1.36,darkWood);
+  box(pool,0,1.19,0,2.40,.08,1.12,poolFelt);
+  for(const px of [-1.22,1.22])box(pool,px,1.26,0,.16,.14,1.40,timber);for(const pz of [-.64,.64])box(pool,0,1.26,pz,2.48,.14,.15,timber);
+  for(const px of [-1.0,1.0])for(const pz of [-.46,.46])box(pool,px,.57,pz,.23,.95,.23,darkWood);
+  for(let i=0;i<8;i++){const b=new T.Mesh(new T.SphereGeometry(.038,10,8),mat(['#e8d9aa','#a5402d','#d3ac2e','#315e72'][i%4],.24));b.position.set((i%4)*.10-.32,1.26,(Math.floor(i/4)-.5)*.12);pool.add(b);}
+  for(const z of [-2.2,-5.0]){box(scene,0,5.13,z,2.5,.13,.24,metal,false);box(scene,0,5.04,z,2.30,.07,.16,lamps,false);}
   // String lights over the bar and low plants around the patio.
   const wirePoints:T.Vector3[]=[];for(let i=0;i<=32;i++){const x=-7+i*14/32;wirePoints.push(new T.Vector3(x,4.5-.72*Math.sin(i/32*Math.PI),-5.7));}
   const wire=new T.Line(new T.BufferGeometry().setFromPoints(wirePoints),new T.LineBasicMaterial({color:'#26332e'}));scene.add(wire);
@@ -287,16 +304,17 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   const particles=new T.Points(particleGeo,particleMat);particles.frustumCulled=false;scene.add(particles);
   // Retain depth for reprojection-based motion blur and depth-aware volumetric integration.
   const depth=new T.DepthTexture(1,1,T.UnsignedIntType);
-  const target=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:depth,depthBuffer:true});
+  const target=new T.WebGLRenderTarget(1,1,{samples:ultra?4:high?2:0,type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:depth,depthBuffer:true});
   const screenScene=new T.Scene(),screenCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
-  const postMaterial=new T.ShaderMaterial({uniforms:{tScene:{value:target.texture},tDepth:{value:depth},invViewProjection:{value:new T.Matrix4()},prevViewProjection:{value:new T.Matrix4()},eyePosition:{value:new T.Vector3()},accent:{value:new T.Color(options.hue)},motionStrength:{value:0},time:{value:0},marchSteps:{value:high?28:12}},vertexShader:fullscreenVertex,fragmentShader:fullscreenFragment,depthTest:false,depthWrite:false});
+  const postMaterial=new T.ShaderMaterial({uniforms:{tScene:{value:target.texture},tDepth:{value:depth},invViewProjection:{value:new T.Matrix4()},prevViewProjection:{value:new T.Matrix4()},eyePosition:{value:new T.Vector3()},accent:{value:new T.Color(options.hue)},motionStrength:{value:0},time:{value:0},marchSteps:{value:ultra?28:high?22:medium?16:12}},vertexShader:fullscreenVertex,fragmentShader:fullscreenFragment,depthTest:false,depthWrite:false});
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),postMaterial);quad.frustumCulled=false;screenScene.add(quad);
   const prev=new T.Matrix4(),vp=new T.Matrix4();const startTime=performance.now();let first=true,dead=false,frame=0,lastTime=0,playing=options.playing,eventKey=options.eventKey,impulse=0;
   const base=new T.Vector3(),focus=new T.Vector3(),targetCamera=new T.Vector3();
+  let spatial:ReturnType<typeof createSpatialTable>|null=null;
   const resize=()=>{
     const w=Math.max(1,mount.clientWidth),h=Math.max(1,mount.clientHeight);
-    const maxPixels=high?1450000:500000;
-    const ratio=Math.min(window.devicePixelRatio||1,high?1.35:.85,Math.sqrt(maxPixels/(w*h)));
+    const maxPixels=ultra?2200000:high?1450000:medium?850000:500000;
+    const ratio=Math.min(window.devicePixelRatio||1,ultra?1.65:high?1.25:medium?1:.85,Math.sqrt(maxPixels/(w*h)));
     renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);target.setSize(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio)));
     camera.aspect=w/h;camera.updateProjectionMatrix();particleMat.uniforms.pixelRatio.value=ratio;first=true;
   };
@@ -304,29 +322,31 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
     if(dead)return;
     const time=options.reduced?0:(now-startTime)/1000;
     const dt=clamp((now-lastTime)/1000,0,.1);
-    if(playing){base.set(3.2,5.8,7.6);focus.set(0,1.25,-.25);}else{base.set(5.5,4.8,9.5);focus.set(0,1.3,-1.5);}
+    if(playing){base.set(0,2.39,2.88);focus.set(0,1.47,-1.15);camera.fov=camera.aspect<.82?78:60;}else{base.set(5.5,4.8,9.5);focus.set(0,1.3,-1.5);camera.fov=42;}camera.updateProjectionMatrix();
     // Mild, bounded camera drift; never moves the interactive DOM cards.
     targetCamera.copy(base);
-    if(!options.reduced){targetCamera.x+=Math.sin(time*.24)*.35+impulse*.38;targetCamera.y+=Math.sin(time*.17)*.09;targetCamera.z+=Math.cos(time*.2)*.12;impulse*=Math.exp(-dt*3.8);}
+    if(!options.reduced){targetCamera.x+=Math.sin(time*.24)*(playing?.015:.35)+impulse*(playing?.025:.38);targetCamera.y+=Math.sin(time*.17)*(playing?.012:.09);targetCamera.z+=Math.cos(time*.2)*(playing?.012:.12);impulse*=Math.exp(-dt*3.8);}
     if(first||options.reduced)camera.position.copy(targetCamera);else camera.position.lerp(targetCamera,1-Math.exp(-dt*4));
-    camera.lookAt(focus);camera.updateMatrixWorld();vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    camera.lookAt(focus);camera.updateMatrixWorld();spatial?.tick(dt,time);vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     postMaterial.uniforms.invViewProjection.value.copy(vp).invert();postMaterial.uniforms.prevViewProjection.value.copy(first?vp:prev);
     postMaterial.uniforms.eyePosition.value.copy(camera.position);postMaterial.uniforms.motionStrength.value=options.reduced||first?0:high?.8:.5;
     postMaterial.uniforms.time.value=time;particleMat.uniforms.time.value=time;
     accentMat.color.lerp(emissiveTarget,.09);accentMat.emissive.lerp(emissiveTarget,.09);postMaterial.uniforms.accent.value.copy(accentMat.emissive);
+    if(playing&&(high||first||impulse>.05))renderer.shadowMap.needsUpdate=true;
     renderer.setRenderTarget(target);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(screenScene,screenCamera);
     first=false;prev.copy(vp);lastTime=now;
   };
   const safeRender=(now:number)=>{try{render(now);}catch{dead=true;options.onFailure();}};
-  const tick=(now:number)=>{frame=0;if(dead||document.hidden||options.reduced)return;if(now-lastTime>=1000/(high?45:26)-1)safeRender(now);if(!dead)frame=requestAnimationFrame(tick);};
+  const tick=(now:number)=>{frame=0;if(dead||document.hidden||options.reduced)return;if(now-lastTime>=1000/(ultra?60:high?45:medium?36:30)-1)safeRender(now);if(!dead)frame=requestAnimationFrame(tick);};
   const wake=()=>{if(dead||document.hidden)return;if(options.reduced){safeRender(performance.now());return;}if(!frame)frame=requestAnimationFrame(tick);};
   const visibility=()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0;}else{first=true;wake();}};
   const onResize=()=>{resize();if(options.reduced)safeRender(performance.now());};
   const onLost=(e:Event)=>{e.preventDefault();dead=true;cancelAnimationFrame(frame);options.onFailure();};
   mount.appendChild(renderer.domElement);renderer.domElement.addEventListener('webglcontextlost',onLost);
+  spatial=createSpatialTable(scene,camera,renderer.domElement,{reduced:options.reduced,onModels:()=>{renderer.shadowMap.needsUpdate=true;options.onModels();},onFailure:options.onFailure,onInvalidate:()=>{if(options.reduced&&!dead){renderer.shadowMap.needsUpdate=true;safeRender(performance.now());}else wake();},actions:options.actions});
   const observer=new ResizeObserver(onResize);observer.observe(mount);document.addEventListener('visibilitychange',visibility);
-  resize();safeRender(performance.now());if(!dead){options.onReady();wake();}
-  return {update(nextPlaying,hue,nextKey){playing=nextPlaying;emissiveTarget.set(hue);if(nextKey!==eventKey){eventKey=nextKey;impulse=1;}if(options.reduced){accentMat.color.copy(emissiveTarget);accentMat.emissive.copy(emissiveTarget);safeRender(performance.now());}},
-    dispose(){dead=true;cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener('visibilitychange',visibility);renderer.domElement.removeEventListener('webglcontextlost',onLost);mirror.dispose();geometryCleanup(scene);geometryCleanup(screenScene);wire.geometry.dispose();wire.material.dispose();woodTex?.dispose();signTex.dispose();envTarget.dispose();target.dispose();depth.dispose();renderer.dispose();renderer.domElement.remove();}
+  resize();spatial.sync(options.spatial);safeRender(performance.now());if(!dead){options.onReady();wake();}
+  return {update(nextPlaying,hue,nextKey,nextSpatial){playing=nextPlaying;spatial?.sync(nextSpatial);emissiveTarget.set(hue);if(nextKey!==eventKey){eventKey=nextKey;impulse=1;}if(options.reduced){accentMat.color.copy(emissiveTarget);accentMat.emissive.copy(emissiveTarget);safeRender(performance.now());}},
+    dispose(){dead=true;cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener('visibilitychange',visibility);renderer.domElement.removeEventListener('webglcontextlost',onLost);spatial?.dispose();mirror.dispose();geometryCleanup(scene);geometryCleanup(screenScene);wire.geometry.dispose();wire.material.dispose();woodTex?.dispose();normalMap.dispose();signTex.dispose();envTarget.dispose();target.dispose();depth.dispose();renderer.dispose();renderer.domElement.remove();}
   };
 }

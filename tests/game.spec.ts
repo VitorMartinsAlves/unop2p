@@ -47,3 +47,24 @@ test('3D boteco renders with reduced motion and can be disabled',async({page})=>
   await page.getByLabel('Qualidade do cenário 3D').selectOption('off');
   await expect(page.locator('.bar-scene canvas')).toHaveCount(0);expect(errors).toEqual([]);
 });
+
+test('immersive table loads both rigged avatars and accepts spatial deck input',async({page})=>{
+  test.setTimeout(120000);const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.setViewportSize({width:960,height:540});await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/unop2p/');await page.getByRole('button',{name:'Jogar contra o bot'}).click();
+  await page.getByRole('button',{name:'Começar partida'}).click();await page.getByLabel('Qualidade do cenário 3D').selectOption('low');
+  await expect(page.locator('.bar-scene--game')).toHaveAttribute('data-scene-status','ready',{timeout:60000});
+  await expect(page.locator('.bar-scene--game')).toHaveAttribute('data-models-ready','true');
+  const canvas=page.locator('.bar-scene-canvas');await expect(canvas).toBeVisible();
+  const screen=await page.screenshot({type:'jpeg',quality:35,path:'test-results/3d-preview.jpg'});
+  console.log('UNOP2P_PREVIEW_JPEG:'+screen.toString('base64'));
+  const rect=await canvas.boundingBox();expect(rect).not.toBeNull();
+  const x=Number(await canvas.getAttribute('data-deck-x')),y=Number(await canvas.getAttribute('data-deck-y'));
+  expect(x).toBeGreaterThan(0);expect(x).toBeLessThan(100);expect(y).toBeGreaterThan(0);expect(y).toBeLessThan(100);
+  const count=await page.locator('.spatial-buy').innerText();
+  await page.mouse.click(rect!.x+rect!.width*x/100,rect!.y+rect!.height*y/100);
+  await expect(page.locator('.spatial-buy')).not.toHaveText(count,{timeout:15000});
+  await page.getByLabel('Qualidade do cenário 3D').selectOption('off');await expect(page.locator('.hand-cards')).toBeVisible();
+  expect(errors).toEqual([]);
+});

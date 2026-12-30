@@ -37,6 +37,13 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Browser tests
         run: npm run test:e2e
+      - name: Retain visual verification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: immersive-visual-check
+          path: test-results/3d-preview.jpg
+          if-no-files-found: ignore
       - name: Commit dependency lockfile
         if: steps.lock.outputs.exists == 'false' && github.ref == 'refs/heads/main'
         run: |
