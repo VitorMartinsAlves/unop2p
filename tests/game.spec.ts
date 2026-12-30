@@ -43,7 +43,9 @@ test('3D boteco renders with reduced motion and can be disabled',async({page})=>
   await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/unop2p/');
   await page.getByLabel('Qualidade do cenário 3D').selectOption('low');
   await expect(page.locator('.bar-scene')).toHaveAttribute('data-scene-status','ready',{timeout:40000});
-  await expect(page.locator('.bar-scene canvas')).toBeVisible();
+  const canvas=page.locator('.bar-scene canvas');await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute('data-street-ready','true');
+  const exterior=await page.screenshot({type:'jpeg',quality:50,path:'test-results/3d-exterior.jpg'});console.log('UNOP2P_EXTERIOR_JPEG:'+exterior.toString('base64'));
   await page.getByLabel('Qualidade do cenário 3D').selectOption('off');
   await expect(page.locator('.bar-scene canvas')).toHaveCount(0);expect(errors).toEqual([]);
 });

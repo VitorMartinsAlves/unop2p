@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
-const SOURCES=['chair','crate','table','stool','plant','tv','bottles','pool','cooler','counter','glass'] as const;
+const SOURCES=['chair','crate','table','stool','plant','tv','bottles','pool','cooler','counter','glass','street-cafe','street-market','street-corner','street-house','utility-pole','street-light'] as const;
 type Prop=typeof SOURCES[number];
 type Placement={x:number;y:number;z:number;size:[number,number,number];yaw?:number;longX?:boolean;upright?:boolean;front?:boolean;stretch?:boolean};
 export function loadBarProps(scene:T.Scene,onReady:()=>void,onFailure:()=>void){
@@ -56,6 +56,14 @@ export function loadBarProps(scene:T.Scene,onReady:()=>void,onFailure:()=>void){
       for(const y of [1.95,2.71,3.46])for(const x of [-2.4,0,2.4])place('bottles',{x,y,z:-6.96,size:[1.35,.56,.48]});
       for(const [x,z] of [[-6,-4.5],[6,-4.5],[-6.8,2.5]])place('plant',{x,y:.08,z,size:[.94,1.56,.94],yaw:x>0?.9:0});
       for(const [x,z] of [[-1.02,-.72],[1.02,-.72]])place('glass',{x,y:1.57,z,size:[.19,.27,.19],stretch:true,upright:true});
+      // Authored facades face +Z in the source GLB; a quarter-turn faces each storefront toward the bar.
+      const streetYaw=Math.PI/2;
+      place('street-corner',{x:-22.85,y:-.01,z:-9,size:[8.8,10.4,9.1],yaw:streetYaw,stretch:true});
+      place('street-cafe',{x:-22.55,y:-.01,z:-.20,size:[8.8,7.9,8.5],yaw:streetYaw,stretch:true});
+      place('street-market',{x:-22.30,y:-.01,z:8.35,size:[8.2,4.4,8.0],yaw:streetYaw,stretch:true});
+      for(const [z,h] of [[-16.0,9.3],[15.05,9.7],[20.3,8.8]])place('street-house',{x:-22.0,y:-.01,z,size:[5.2,h,7.4],yaw:streetYaw,stretch:true});
+      for(const z of [-16,0,16])place('utility-pole',{x:-17.30,y:-.01,z,size:[1.9,7.60,.70],stretch:true});
+      for(const z of [-7.9,8.0,24])place('street-light',{x:-16.97,y:-.01,z,size:[.36,6.75,1.9],yaw:streetYaw,stretch:true});
       onReady();
     }catch(err){console.error('Bar model placement failed',err);onFailure();}
   });

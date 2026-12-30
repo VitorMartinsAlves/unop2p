@@ -3,6 +3,7 @@ import {Reflector} from 'three/addons/objects/Reflector.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {Sky} from 'three/addons/objects/Sky.js';
 import {loadBarProps} from './props';
+import {loadStreetSurfaces,surfacePlane} from './streetSurfaces';
 import {createSpatialTable} from './tableGame';
 import type {SpatialActions,SpatialState} from './spatialTypes';
 
@@ -102,7 +103,7 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   renderer.domElement.setAttribute('aria-hidden','true');renderer.domElement.className='bar-scene-canvas';
-  const scene=new T.Scene();scene.background=new T.Color('#9e6950');scene.fog=new T.FogExp2('#c68f61',.017);
+  const scene=new T.Scene();scene.background=new T.Color('#9e6950');scene.fog=new T.FogExp2('#c8a88e',.012);
   const camera=new T.PerspectiveCamera(42,1,.1,150);
   const rng=seeded(42);
   const pmrem=new T.PMREMGenerator(renderer);
@@ -110,7 +111,7 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   const envTarget=pmrem.fromScene(environment,.045);scene.environment=envTarget.texture;scene.environmentIntensity=.48;
   environment.dispose();pmrem.dispose();
   const sky=new Sky();sky.scale.setScalar(100);
-  const skyU=sky.material.uniforms;skyU.turbidity.value=8;skyU.rayleigh.value=1.45;skyU.mieCoefficient.value=.007;skyU.mieDirectionalG.value=.85;skyU.sunPosition.value.set(-.69,.085,-.73).normalize();
+  const skyU=sky.material.uniforms;skyU.turbidity.value=4.8;skyU.rayleigh.value=2.05;skyU.mieCoefficient.value=.0045;skyU.mieDirectionalG.value=.8;skyU.sunPosition.value.set(-.84,.31,.45).normalize();
   scene.add(sky);
   const woodTex=woodTexture();
   const normalCanvas=document.createElement('canvas');normalCanvas.width=normalCanvas.height=128;const normalCtx=normalCanvas.getContext('2d')!;const normalPixels=normalCtx.createImageData(128,128);const noise=seeded(993);for(let i=0;i<normalPixels.data.length;i+=4){normalPixels.data[i]=128+(noise()-.5)*22;normalPixels.data[i+1]=128+(noise()-.5)*22;normalPixels.data[i+2]=254;normalPixels.data[i+3]=255;}normalCtx.putImageData(normalPixels,0,0);const normalMap=new T.CanvasTexture(normalCanvas);normalMap.wrapS=normalMap.wrapT=T.RepeatWrapping;normalMap.repeat.set(3,3);normalMap.anisotropy=4;
@@ -120,13 +121,15 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   const metal=mat('#293635',.34,.82);
   const brass=mat('#bd8541',.27,.73);
   const stone=mat('#37433e',.77,.08);
-  const tile=mat('#b19978',.51,.08);
+  const tile=mat('#c9ad92',.86,0);
+  const asphalt=mat('#9e9c99',.97,0),pavement=mat('#c7bfae',.91,0);
+  tile.envMapIntensity=.22;asphalt.envMapIntensity=.15;pavement.envMapIntensity=.14;
   const lamps=new T.MeshStandardMaterial({color:'#ffe2aa',emissive:'#ffae53',emissiveIntensity:2.9,roughness:.36});
   const accentMat=new T.MeshStandardMaterial({color:options.hue,emissive:options.hue,emissiveIntensity:1.5,roughness:.5});
   const emissiveTarget=new T.Color(options.hue);
   const hemisphere=new T.HemisphereLight('#ffddae','#694022',.76);scene.add(hemisphere);
-  const sun=new T.DirectionalLight('#ffb873',2.45);sun.position.set(-11,8,4);
-  sun.castShadow=true;sun.shadow.mapSize.set(high?1536:768,high?1536:768);sun.shadow.camera.left=-10;sun.shadow.camera.right=10;sun.shadow.camera.top=10;sun.shadow.camera.bottom=-10;sun.shadow.camera.near=.5;sun.shadow.camera.far=35;sun.shadow.bias=-.00035;sun.shadow.normalBias=.025;scene.add(sun);
+  const sun=new T.DirectionalLight('#ffb873',2.45);sun.position.set(-30,21.82,10.91);
+  sun.castShadow=true;sun.shadow.mapSize.set(high?2048:1024,high?2048:1024);sun.shadow.camera.left=-17;sun.shadow.camera.right=17;sun.shadow.camera.top=16;sun.shadow.camera.bottom=-14;sun.shadow.camera.near=.5;sun.shadow.camera.far=70;sun.shadow.bias=-.00035;sun.shadow.normalBias=.025;scene.add(sun);
   const fill=new T.DirectionalLight('#ffd5a4',.42);fill.position.set(6,5,-7);scene.add(fill);
   const box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,m:T.Material,shadow=true)=>{
     const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);mesh.castShadow=shadow;mesh.receiveShadow=true;parent.add(mesh);return mesh;
@@ -138,8 +141,9 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   const terrainGeo=new T.PlaneGeometry(80,80,high?80:48,high?80:48);terrainGeo.rotateX(-Math.PI/2);
   const positions=terrainGeo.attributes.position;
   for(let i=0;i<positions.count;i++){
-    const x=positions.getX(i),z=positions.getZ(i);const outer=clamp((Math.hypot(x*.9,z)-10)/14,0,1);
-    positions.setY(i,-.45+outer*(1.6+1.8*Math.sin(x*.24)*Math.cos(z*.26)+.8*Math.sin(z*.68+x*.31)));
+    const x=positions.getX(i),z=positions.getZ(i);const edge=Math.max(Math.abs(z)-30,x-13,-x-35);const outer=clamp(edge/11,0,1);const blend=outer*outer*(3-2*outer);
+    // Keep the complete urban lot, sidewalks and street below their finished surfaces.
+    positions.setY(i,-.50+blend*(1.6+1.1*Math.sin(x*.24)*Math.cos(z*.26)+.6*Math.sin(z*.68+x*.31)));
   }
   terrainGeo.computeVertexNormals();
   const terrainMat=mat('#ffffff',.94);
@@ -150,18 +154,19 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat cover=smoothstep(.66,.91,vSlope);float grain=.91+.09*sin(vTerrain.x*8.+sin(vTerrain.z*7.));diffuseColor.rgb*=mix(vec3(.18,.155,.12),vec3(.13,.24,.13),cover)*grain;');
   };
   const terrain=new T.Mesh(terrainGeo,terrainMat);terrain.receiveShadow=true;scene.add(terrain);
-  // Raised patio and physically rendered floor with a wet planar mirror strip.
-  box(scene,0,-.07,0,17,.28,15,tile,false);
-  const mirror=new Reflector(new T.PlaneGeometry(15.8,13.2),{color:0x8c755c,textureWidth:high?768:320,textureHeight:high?768:320,clipBias:.003,multisample:0});
-  mirror.rotation.x=-Math.PI/2;mirror.position.y=.081;scene.add(mirror);
-  const grout=mat('#614939',.89);
-  for(let i=-7;i<=7;i++)box(scene,i,.089,0,.018,.006,13.1,grout,false);
-  for(let i=-6;i<=6;i++)box(scene,0,.09,i,15.7,.006,.018,grout,false);
-  for(const x of [-8.2,8.2])box(scene,x,.1,0,.28,.15,14.6,stone);
-  for(const z of [-7.2,7.2])box(scene,0,.1,z,16.6,.15,.26,stone);
+  // Real rough terracotta rather than a wall-to-wall mirror. The tile texture supplies joints and weathering.
+  box(scene,0,-.07,0,17,.28,15,stone,false);
+  surfacePlane(scene,tile,0,.076,0,16.75,14.75,2.25);
+  for(const x of [-8.2,8.2])box(scene,x,.1,0,.20,.13,14.6,stone);
+  for(const z of [-7.2,7.2])box(scene,0,.1,z,16.6,.13,.20,stone);
+  // Localized puddle keeps planar reflections as an environmental detail, not a mirrored floor.
+  const wet=new T.Shape();wet.moveTo(-.46,-1.05);wet.bezierCurveTo(-.88,-.65,-.70,.28,-.40,.73);wet.bezierCurveTo(-.2,1.16,.38,1.22,.61,.65);wet.bezierCurveTo(.86,.15,.40,-.25,.52,-.70);wet.bezierCurveTo(.60,-1.15,-.12,-1.22,-.46,-1.05);
+  const mirror=new Reflector(new T.ShapeGeometry(wet,18),{color:0x514d46,textureWidth:high?512:256,textureHeight:high?512:256,clipBias:.003,multisample:0});
+  mirror.rotation.x=-Math.PI/2;mirror.position.set(-12.3,-.096,2.9);scene.add(mirror);
   // Furniture and detailed accessories are loaded from locally vendored CC0 GLBs.
   // Original neighborhood bar: tiled walls, service opening, fridges and street frontage.
-  const plaster=mat('#c78f54',.9),wallTile=mat('#d8be80',.59),brick=mat('#8d5137',.85),street=mat('#70645b',.92);
+  const plaster=mat('#c99b72',.92),wallTile=mat('#d8be80',.68),brick=mat('#8d5137',.85);
+  plaster.envMapIntensity=.22;
   box(scene,0,2.6,-7.45,17,5.2,.25,plaster);
   box(scene,7.9,2.6,0,.25,5.2,15,plaster);
   box(scene,0,5.28,-2.4,17,.2,10,plaster);
@@ -173,15 +178,29 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   for(const z of [-6.9,-1.1,5.7])box(scene,-7.7,2.55,z,.30,5.1,.38,brick);
   box(scene,-7.7,4.82,0,.34,.6,14.7,darkWood);
   for(let i=0;i<5;i++)box(scene,-7.48,4.55+i*.1,0,.10,.07,14.5,honeyWood,false);
-  box(scene,-12,-.18,0,7,.15,32,street,false);
-  box(scene,-9,.02,0,1.4,.24,32,stone,false);
-  for(let i=0;i<4;i++){
-    const x=-16,z=-10+i*7.1,facade=mat(['#b57951','#d9b264','#b56b53','#a5a682'][i],.9);
-    box(scene,x,2.7,z,3.7,5.6,6.7,facade);
-    for(const dx of [-1.65,1.65])for(const dz of [-1.5,1.5])box(scene,x+dx,3.9,z+dz,.10,1.25,.9,metal,false);
-    box(scene,x+1.88,1.2,z,.1,2.1,3.4,metal,false);
-    box(scene,x+2.0,2.55,z,.55,.2,4.0,brick);
+  // Textured asphalt road and pavements: continuous real-world UVs, raised curb and faded markings.
+  surfacePlane(scene,asphalt,-12.8,-.10,0,6.80,65,2.6);
+  for(const [x,w] of [[-8.83,1.14],[-17.22,2.06],[-24.50,12.50]]){
+    box(scene,x,-.16,0,w,.28,65,stone,false);
+    surfacePlane(scene,pavement,x,-.013,0,w,65,2.05);
   }
+  const curb=mat('#9e9688',.89,0);curb.envMapIntensity=.14;
+  for(const x of [-9.43,-16.20])box(scene,x,-.045,0,.15,.16,65,curb,false);
+  const markings=new T.MeshStandardMaterial({color:'#d6bc70',roughness:.95,metalness:0,transparent:true,opacity:.62,depthWrite:false});
+  for(let z=-27;z<30;z+=4.8)surfacePlane(scene,markings,-12.8,-.097,z,.095,2.4,1);
+  // Drain slots at intervals along the curb and suspended neighborhood power lines.
+  const drainMat=mat('#48413a',.85,.12);
+  for(const z of [-11,3,17]){
+    box(scene,-9.63,-.095,z,.32,.013,.56,drainMat,false);
+    for(let i=-3;i<=3;i++)box(scene,-9.63,-.082,z+i*.068,.27,.009,.027,curb,false);
+  }
+  const cableMat=new T.MeshStandardMaterial({color:'#302b27',roughness:.78});
+  for(let i=0;i<3;i++)for(const z of [-16,0]){
+    const x=-17.30+(i-1)*.61,y=7.33-i*.15;
+    const curve=new T.QuadraticBezierCurve3(new T.Vector3(x,y,z),new T.Vector3(x,y-.85,z+8),new T.Vector3(x,y,z+16));
+    const cable=new T.Mesh(new T.TubeGeometry(curve,24,.018,5,false),cableMat);cable.castShadow=false;scene.add(cable);
+  }
+  // Building facades, power poles and streetlights are proper GLB assets loaded alongside the bar furniture.
   // A chalkboard menu and simple wall clock with original styling.
   const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=320;const signCtx=signCanvas.getContext('2d');
   if(signCtx){signCtx.fillStyle='#28382e';signCtx.fillRect(0,0,512,320);signCtx.strokeStyle='#e3ba78';signCtx.lineWidth=10;signCtx.strokeRect(9,9,494,302);signCtx.fillStyle='#f5dcaa';signCtx.textAlign='center';signCtx.font='bold 42px sans-serif';signCtx.fillText('BOTECO DA MESA',256,67);signCtx.font='28px sans-serif';signCtx.fillText('Porções • Café • Refri',256,132);signCtx.fillText('Boa partida, gente!',256,193);signCtx.font='22px sans-serif';signCtx.fillText('DESDE 2026',256,261);}
@@ -236,7 +255,7 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
     if(dead)return;
     const time=options.reduced?0:(now-startTime)/1000;
     const dt=clamp((now-lastTime)/1000,0,.1);if(options.adaptive&&!options.reduced&&!first){measured++;frameSum+=dt;if(measured>=42){const avg=frameSum/measured;const next=avg>.055?Math.max(.65,adaptiveRatio*.88):avg<.024?Math.min(1,adaptiveRatio+.04):adaptiveRatio;measured=0;frameSum=0;if(next!==adaptiveRatio){adaptiveRatio=next;resize();}}}
-    if(playing){base.set(0,2.40,2.65);focus.set(0,1.52,-1.06);camera.fov=camera.aspect<.82?78:57;}else{base.set(5.5,4.8,9.5);focus.set(0,1.3,-1.5);camera.fov=42;}camera.updateProjectionMatrix();
+    if(playing){base.set(0,2.40,2.65);focus.set(0,1.52,-1.06);camera.fov=camera.aspect<.82?78:57;}else{base.set(5.5,4.8,9.5);focus.set(-.85,1.4,-1.1);camera.fov=46;}camera.updateProjectionMatrix();
     // Mild, bounded camera drift; never moves the interactive DOM cards.
     targetCamera.copy(base);
     if(!options.reduced){targetCamera.x+=Math.sin(time*.24)*(playing?.015:.35)+impulse*(playing?.025:.38);targetCamera.y+=Math.sin(time*.17)*(playing?.012:.09);targetCamera.z+=Math.cos(time*.2)*(playing?.012:.12);impulse*=Math.exp(-dt*3.8);}
@@ -259,9 +278,13 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   mount.appendChild(renderer.domElement);renderer.domElement.addEventListener('webglcontextlost',onLost);
   spatial=createSpatialTable(scene,camera,renderer.domElement,{reduced:options.reduced,onModels:()=>{renderer.shadowMap.needsUpdate=true;options.onModels();},onFailure:options.onFailure,onInvalidate:()=>{if(options.reduced&&!dead){renderer.shadowMap.needsUpdate=true;safeRender(performance.now());}else wake();},actions:options.actions});
   const observer=new ResizeObserver(onResize);observer.observe(mount);document.addEventListener('visibilitychange',visibility);
-  const props=loadBarProps(scene,()=>{if(dead)return;renderer.domElement.dataset.propsReady='true';renderer.shadowMap.needsUpdate=true;safeRender(performance.now());if(!dead){options.onReady();wake();}},()=>{if(!dead)options.onFailure();});
+  let propsReady=false,surfacesReady=false;
+  const assetsReady=()=>{if(dead||!propsReady||!surfacesReady)return;renderer.domElement.dataset.propsReady='true';renderer.domElement.dataset.streetReady='true';renderer.shadowMap.needsUpdate=true;safeRender(performance.now());if(!dead){options.onReady();wake();}};
+  const failedAssets=()=>{if(!dead)options.onFailure();};
+  const props=loadBarProps(scene,()=>{propsReady=true;assetsReady();},failedAssets);
+  const surfaces=loadStreetSurfaces([{name:'terracotta',material:tile,normalScale:.55},{name:'asphalt',material:asphalt,normalScale:.8},{name:'pavement',material:pavement,normalScale:.68},{name:'plaster',material:plaster,normalScale:.3,repeat:[4,2]}],()=>{surfacesReady=true;assetsReady();},failedAssets);
   resize();spatial.sync(options.spatial);safeRender(performance.now());if(!dead)wake();
   return {update(nextPlaying,hue,nextKey,nextSpatial){playing=nextPlaying;spatial?.sync(nextSpatial);emissiveTarget.set(hue);if(nextKey!==eventKey){eventKey=nextKey;impulse=1;}if(options.reduced){accentMat.color.copy(emissiveTarget);accentMat.emissive.copy(emissiveTarget);safeRender(performance.now());}},
-    dispose(){dead=true;cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener('visibilitychange',visibility);renderer.domElement.removeEventListener('webglcontextlost',onLost);spatial?.dispose();props.dispose();mirror.dispose();geometryCleanup(scene);geometryCleanup(screenScene);wire.geometry.dispose();wire.material.dispose();woodTex?.dispose();normalMap.dispose();signTex.dispose();envTarget.dispose();target.dispose();depth.dispose();renderer.dispose();renderer.domElement.remove();}
+    dispose(){dead=true;cancelAnimationFrame(frame);observer.disconnect();document.removeEventListener('visibilitychange',visibility);renderer.domElement.removeEventListener('webglcontextlost',onLost);spatial?.dispose();props.dispose();surfaces.dispose();mirror.dispose();geometryCleanup(scene);geometryCleanup(screenScene);wire.geometry.dispose();wire.material.dispose();woodTex?.dispose();normalMap.dispose();signTex.dispose();envTarget.dispose();target.dispose();depth.dispose();renderer.dispose();renderer.domElement.remove();}
   };
 }
