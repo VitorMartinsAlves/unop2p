@@ -4,7 +4,7 @@ import type {Card} from '../../game/types';
 import {CARD_PALETTE,type SpatialActions,type SpatialState} from './spatialTypes';
 
 const W=.34,H=.50,THICK=.013;
-const TABLE_Y=1.58,SEAT_Z=2.43;
+const TABLE_Y=1.58,SEAT_Z=2.17;
 const mark={red:'◆',yellow:'●',green:'▲',blue:'■'};
 const symbols:Record<string,string>={skip:'⊘',reverse:'⇄',draw2:'+2',wild:'✦',draw4:'+4'};
 const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -31,7 +31,7 @@ function texture(card?:Card){
   else{c.font='800 32px system-ui';c.fillStyle='#c3f0bb';c.fillText('UNOP2P',192,440);}
   const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
 }
-type Rig={root:T.Group;model:T.Group;bone:(s:string)=>T.Bone|undefined;mixer:T.AnimationMixer;headMesh:T.Mesh[];localHide:T.Mesh[];local:boolean;side:number;reaction:number;headBase:T.Quaternion};
+type Rig={root:T.Group;model:T.Group;bone:(s:string)=>T.Bone|undefined;mixer:T.AnimationMixer;headMesh:T.Mesh[];localHide:T.Mesh[];local:boolean;side:number;reaction:number;idle:T.AnimationAction|null;gesture:T.AnimationAction|null};
 type Pose={p:T.Vector3;q:T.Quaternion;s:number};
 type Flight={mesh:T.Group;from:Pose;to:Pose;age:number;duration:number;landing:T.Group|null};
 function disposeModel(root:T.Object3D){
@@ -64,7 +64,7 @@ function solveArm(rig:Rig,side:'L'|'R',target:T.Vector3){
   const here=wrist.getWorldPosition(v());aim(wrist,here.clone().add(v(0,.75,.38*rig.side)));
 }
 function poseRig(rig:Rig,local:boolean){
-  rig.local=local;rig.side=local?-1:1;rig.root.position.set(0,-.34,local?SEAT_Z:-SEAT_Z);rig.root.rotation.y=local?Math.PI:0;
+  rig.local=local;rig.side=local?-1:1;rig.root.position.set(0,-.48,local?SEAT_Z:-SEAT_Z);rig.root.rotation.y=local?Math.PI:0;
   rig.headMesh.forEach(m=>m.visible=!local);rig.localHide.forEach(m=>m.visible=!local);
   const body=rig.bone('Body');if(body)body.quaternion.identity();
   rig.root.updateMatrixWorld(true);
@@ -81,7 +81,7 @@ function poseRig(rig:Rig,local:boolean){
 }
 async function loadRig(url:string){
   const gltf=await new GLTFLoader().loadAsync(url),model=gltf.scene,root=new T.Group();
-  root.add(model);root.scale.setScalar(1.52);
+  root.add(model);root.scale.setScalar(1.74);
   const bones=new Map<string,T.Bone>(),headMesh:T.Mesh[]=[],localHide:T.Mesh[]=[];
   const normalized=(name:string)=>name.replace(/[^a-z0-9]/gi,'').toLowerCase();
   model.traverse(o=>{
@@ -102,8 +102,14 @@ async function loadRig(url:string){
     tracks.push(new T.QuaternionKeyframeTrack(joint.name+'.quaternion',[0,1,2,3,4],values));
   }
   const mixer=new T.AnimationMixer(model);
-  if(tracks.length)mixer.clipAction(new T.AnimationClip('Seated breathing',4,tracks)).play();
-  const rig:Rig={root,model,bone,mixer,headMesh,localHide,local:false,side:1,reaction:0,headBase:head?.quaternion.clone()??new T.Quaternion()};
+  const idle=tracks.length?mixer.clipAction(new T.AnimationClip('Seated breathing',4,tracks)).play():null;
+  const gestureTracks:T.KeyframeTrack[]=[];
+  for(const [joint,axis,amount] of [[head,v(0,1,0),.25],[torso,v(1,0,0),-.12]] as const){
+    if(!joint)continue;const q=joint.quaternion.clone(),tilt=q.clone().multiply(new T.Quaternion().setFromAxisAngle(axis,amount));
+    gestureTracks.push(new T.QuaternionKeyframeTrack(joint.name+'.quaternion',[0,.28,.7],q.toArray().concat(tilt.toArray(),q.toArray())));
+  }
+  const gesture=gestureTracks.length?mixer.clipAction(new T.AnimationClip('Seated reaction',.7,gestureTracks)).play().setEffectiveWeight(0):null;
+  const rig:Rig={root,model,bone,mixer,headMesh,localHide,local:false,side:1,reaction:0,idle,gesture};
   poseRig(rig,false);return rig;
 }
 export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canvas:HTMLCanvasElement,opts:{reduced:boolean;onModels:()=>void;onFailure:()=>void;onInvalidate:()=>void;actions:()=>SpatialActions}){
@@ -112,10 +118,15 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/W+.5,uv.getY(i)/H+.5);
   const edges=new T.ExtrudeGeometry(shape2,{depth:THICK,bevelEnabled:false,curveSegments:8});edges.translate(0,0,-THICK/2);
   const edgeMat=new T.MeshStandardMaterial({color:'#dcd2bf',roughness:.77});
+  const rimGeo=new T.BufferGeometry().setFromPoints(shape(W+.012,H+.012,.037).getPoints(12).map(p=>v(p.x,p.y,THICK/2+.004)));
+  const rimMat=new T.LineBasicMaterial({color:'#c8ffb7',transparent:true,opacity:.92});
+  const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;const ctx=shadowCanvas.getContext('2d')!;const grd=ctx.createRadialGradient(32,32,3,32,32,31);grd.addColorStop(0,'rgba(43,23,11,.55)');grd.addColorStop(.65,'rgba(43,23,11,.24)');grd.addColorStop(1,'rgba(43,23,11,0)');ctx.fillStyle=grd;ctx.fillRect(0,0,64,64);
+  const shadowTex=new T.CanvasTexture(shadowCanvas),shadowMat=new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});const shadowGeo=new T.PlaneGeometry(.66,.75);
+  for(const x of [-.48,.42]){const blob=new T.Mesh(shadowGeo,shadowMat);blob.position.set(x,1.574,.15);blob.rotation.x=-Math.PI/2;group.add(blob);}
   const texCache=new Map<string,T.CanvasTexture>(),matCache=new Map<string,T.MeshStandardMaterial>();
   function material(card?:Card){const key=card?String(card.color)+':'+card.value:'back';let m=matCache.get(key);if(!m){const tex=texture(card);texCache.set(key,tex);m=new T.MeshStandardMaterial({map:tex,roughness:.75,metalness:0,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.16});matCache.set(key,m);}return m;}
   const backMat=material();
-  function createCard(card?:Card){const g=new T.Group(),edge=new T.Mesh(edges,edgeMat),front=new T.Mesh(face,material(card)),back=new T.Mesh(face,backMat);front.position.z=THICK/2+.001;back.position.z=-THICK/2-.001;back.rotation.y=Math.PI;edge.castShadow=true;edge.receiveShadow=true;g.add(edge,front,back);return g;}
+  function createCard(card?:Card){const g=new T.Group(),edge=new T.Mesh(edges,edgeMat),front=new T.Mesh(face,material(card)),back=new T.Mesh(face,backMat);front.position.z=THICK/2+.001;back.position.z=-THICK/2-.001;back.rotation.y=Math.PI;edge.castShadow=true;edge.receiveShadow=true;const rim=new T.LineLoop(rimGeo,rimMat);rim.visible=false;g.add(edge,front,back,rim);return g;}
   const deck=new T.Group(),discard=new T.Group(),hand=new T.Group(),opponentHand=new T.Group(),air=new T.Group();
   group.add(deck,discard,hand,opponentHand,air);
   const deckCards:T.Group[]=[];for(let i=0;i<9;i++){const c=createCard();c.position.set(-.48,TABLE_Y+.008+i*.014,.16);c.rotation.x=-Math.PI/2;c.rotation.z=.025;deck.add(c);deckCards.push(c);}
@@ -125,7 +136,7 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
   const discardCard=createCard();discardCard.position.set(.42,TABLE_Y+.075,.14);discardCard.rotation.x=-Math.PI/2;discardCard.rotation.z=-.07;discard.add(discardCard);
   const handCards=new Map<string,T.Group>(),opponentCards:T.Group[]=[];
   for(let i=0;i<8;i++){const c=createCard();opponentHand.add(c);opponentCards.push(c);}
-  const ray=new T.Raycaster();let hovered:string|null=null,down:{x:number;y:number}|null=null,snapshot:SpatialState|null=null,last:SpatialState|null=null;
+  const ray=new T.Raycaster();ray.params.Line={threshold:.004};let hovered:string|null=null,down:{x:number;y:number}|null=null,snapshot:SpatialState|null=null,last:SpatialState|null=null;
   let dead=false,loading=false,loaded=false,rigs:Rig[]=[],flights:Flight[]=[];
   const pose=(object:T.Object3D):Pose=>({p:object.position.clone(),q:object.quaternion.clone(),s:object.scale.x});
   function apply(object:T.Object3D,p:Pose){object.position.copy(p.p);object.quaternion.copy(p.q);object.scale.setScalar(p.s);}
@@ -154,8 +165,8 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
   function visibleCards(s:SpatialState){return s.blocked?[]:s.hand.slice(s.page*s.pageSize,(s.page+1)*s.pageSize);}
   function fanPose(index:number,total:number,highlight=false):Pose{
     const t=total<=1?0:(index/(total-1)-.5)*2;
-    const scale=clamp(camera.aspect*.80,.54,.74),span=Math.min(.91,camera.aspect*.70);
-    const p=v(t*span/2,1.58+.090*(1-t*t)+(highlight?.08:0),2.02+index*.007+(highlight?.025:0));
+    const scale=clamp(camera.aspect*.80,.54,.77),span=Math.min(.94,camera.aspect*.72);
+    const p=v(t*span/2,1.72+.075*(1-t*t)+(highlight?.07:0),1.72+index*.006+(highlight?.025:0));
     return {p,q:new T.Quaternion().setFromEuler(new T.Euler(-.46,0,-t*.28)),s:scale};
   }
   function sync(s:SpatialState|null){
@@ -177,7 +188,7 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
       for(let i=flights.length-1;i>=0;i--)if(flights[i].landing===discardCard){air.remove(flights[i].mesh);flights.splice(i,1);}
       const oldVisible=previous?visibleCards(previous):[];
       const oldIndex=oldVisible.findIndex(x=>x.card.id===s.discard.id);
-      const origin=fromLocal?fanPose(Math.max(0,oldIndex),Math.max(1,oldVisible.length)):({p:v(.04,1.72,-1.93),q:new T.Quaternion().setFromEuler(new T.Euler(.18,Math.PI,0)),s:.88});
+      const origin=fromLocal?fanPose(Math.max(0,oldIndex),Math.max(1,oldVisible.length)):({p:v(.04,1.72,-1.78),q:new T.Quaternion().setFromEuler(new T.Euler(.18,Math.PI,0)),s:.88});
       flight(s.discard,origin,destination,discardCard);
       if(!fromLocal){const opponent=rigs.find(r=>!r.local);if(opponent)opponent.reaction=1;}
     }
@@ -186,15 +197,15 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
       if(!mesh){mesh=createCard(card);mesh.userData.action='card';mesh.userData.id=card.id;handCards.set(card.id,mesh);hand.add(mesh);apply(mesh,fanPose(i,wanted.length));
         if(!switched&&previous&&!previous.blocked&&!prevHand.some(x=>x.card.id===card.id)&&!s.blocked)flight(card,tablePose(-.48,.16),fanPose(i,wanted.length),mesh);
       }
-      mesh.userData.legal=legal;mesh.visible=!flights.some(f=>f.landing===mesh);apply(mesh,fanPose(i,wanted.length,card.id===s.selected));
+      mesh.userData.legal=legal;mesh.children[3].visible=legal;mesh.visible=!flights.some(f=>f.landing===mesh);apply(mesh,fanPose(i,wanted.length,card.id===s.selected));
     }
     if(!switched&&previous&&s.opponent&&previous.opponent&&s.opponent.count>previous.opponent.count&&!s.blocked){
-      const to={p:v(0,1.72,-1.93),q:new T.Quaternion().setFromEuler(new T.Euler(.15,0,0)),s:.84};flight(undefined,tablePose(-.48,.16),to,null);const other=rigs.find(r=>!r.local);if(other)other.reaction=.85;
+      const to={p:v(0,1.72,-1.78),q:new T.Quaternion().setFromEuler(new T.Euler(.15,0,0)),s:.84};flight(undefined,tablePose(-.48,.16),to,null);const other=rigs.find(r=>!r.local);if(other)other.reaction=.85;
     }
     if(!switched&&previous?.lastAction!==s.lastAction&&/UNO|venceu|\+4|\+2/.test(s.lastAction)){const other=rigs.find(r=>!r.local);if(other)other.reaction=1;}
-    const deckN=Math.min(9,Math.max(1,Math.ceil(s.deckCount/12)));deckCards.forEach((m,i)=>m.visible=i<deckN&&s.deckCount>0);
+    const deckN=Math.min(9,Math.max(1,Math.ceil(s.deckCount/12)));deckCards.forEach((m,i)=>m.visible=i<deckN);
     const opponentCount=Math.min(8,s.opponent?.count||0);
-    opponentCards.forEach((m,i)=>{m.visible=i<opponentCount;const t=opponentCount<=1?0:(i/(opponentCount-1)-.5)*2;m.position.set(t*.28,1.72+.045*(1-t*t),-1.95+i*.006);m.scale.setScalar(.57);m.rotation.set(.18,0,-t*.4);});
+    opponentCards.forEach((m,i)=>{m.visible=i<opponentCount;const t=opponentCount<=1?0:(i/(opponentCount-1)-.5)*2;m.position.set(t*.28,1.72+.045*(1-t*t),-1.78+i*.006);m.scale.setScalar(.57);m.rotation.set(.18,0,-t*.4);});
     last=s;
     opts.onInvalidate();
   }
@@ -202,7 +213,7 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
     if(!snapshot||snapshot.blocked)return null;
     const rect=canvas.getBoundingClientRect();ray.setFromCamera(new T.Vector2((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1),camera);
     const hits=ray.intersectObjects([...handCards.values()].filter(g=>g.visible).concat(snapshot.canDraw?[deck]:[]),true);
-    for(const hit of hits){if(!hit.object.visible)continue;let obj:T.Object3D|null=hit.object;while(obj&&obj!==group){if(obj.userData.action)return obj;obj=obj.parent;}}
+    for(const hit of hits){let obj:T.Object3D|null=hit.object;let action:T.Object3D|null=null,visible=true;while(obj&&obj!==group){if(!obj.visible){visible=false;break;}if(obj.userData.action)action=obj;obj=obj.parent;}if(visible&&action)return action;}
     return null;
   };
   function pointerMove(e:PointerEvent){const hit=findAction(e);const next=hit?.userData.action==='card'&&hit.userData.legal?String(hit.userData.id):null;if(next!==hovered){hovered=next;opts.onInvalidate();}canvas.style.cursor=hit&&(hit.userData.action==='draw'||hit.userData.legal)?'pointer':'default';}
@@ -218,18 +229,18 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
     for(let i=flights.length-1;i>=0;i--){const f=flights[i];f.age+=dt;const a=clamp(f.age/f.duration,0,1),e=a*a*(3-2*a);f.mesh.position.copy(f.from.p).lerp(f.to.p,e);f.mesh.position.y+=Math.sin(a*Math.PI)*.40;f.mesh.quaternion.copy(f.from.q).slerp(f.to.q,e);f.mesh.scale.setScalar(T.MathUtils.lerp(f.from.s,f.to.s,e));
       if(a>=1){air.remove(f.mesh);if(f.landing)f.landing.visible=true;flights.splice(i,1);}}
     for(const rig of rigs){
-      if(!opts.reduced)rig.mixer.update(dt);
+      if(!opts.reduced){rig.idle?.setEffectiveWeight(1-rig.reaction*.65);rig.gesture?.setEffectiveWeight(rig.reaction*.65);rig.mixer.update(dt);}
       rig.reaction=Math.max(0,rig.reaction-dt*1.7);
       const n=opts.reduced?0:Math.sin(time*2.1)*.012;
-      const left=rig.local?v(-.23,1.46+n,2.09):v(.20,1.58+n,-1.96);
-      const right=rig.local?v(.23,1.46+n,2.09):v(-.20,1.58+rig.reaction*.14,-1.96+rig.reaction*.26);
+      const left=rig.local?v(-.23,1.57+n,1.79):v(.20,1.58+n,-1.78);
+      const right=rig.local?v(.23,1.57+n,1.79):v(-.20,1.58+rig.reaction*.14,-1.78+rig.reaction*.26);
       rig.root.updateMatrixWorld(true);solveArm(rig,'L',left);solveArm(rig,'R',right);
     }
     const app=canvas.closest<HTMLElement>('.app');if(app){
-      const head=rigs.find(r=>!r.local)?.bone('Head')?.getWorldPosition(v())??v(0,2.42,-SEAT_Z);head.y+=.72;
+      const head=rigs.find(r=>!r.local)?.bone('Head')?.getWorldPosition(v())??v(0,2.42,-SEAT_Z);head.y+=.76;
       const p=project(head),d=project(v(-.48,TABLE_Y+.12,.16));app.style.setProperty('--opponent-x',clamp(p.x,12,88)+'%');app.style.setProperty('--opponent-y',clamp(p.y,10,26)+'%');canvas.dataset.deckX=String(d.x);canvas.dataset.deckY=String(d.y);
-      let playable=-1;for(let i=visible.length-1;i>=0;i--)if(visible[i].legal){playable=i;break;}if(playable>=0){const mesh=handCards.get(visible[playable].card.id);if(mesh){const p=project(mesh.position.clone().add(v(0,.10,0)));canvas.dataset.cardX=String(p.x);canvas.dataset.cardY=String(p.y);canvas.dataset.cardId=visible[playable].card.id;}}else{delete canvas.dataset.cardId;}
+      let playable=-1;for(let i=visible.length-1;i>=0;i--)if(visible[i].legal){playable=i;break;}if(playable>=0){const mesh=handCards.get(visible[playable].card.id);if(mesh){const p=project(mesh.localToWorld(v(-W/2+.045,H/2-.055,THICK/2+.006)));canvas.dataset.cardX=String(p.x);canvas.dataset.cardY=String(p.y);canvas.dataset.cardId=visible[playable].card.id;}}else{delete canvas.dataset.cardId;}
     }
   }
-  return {sync,tick,dispose(){dead=true;clearFlights();canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointerleave',pointerLeave);for(const r of rigs){r.mixer.stopAllAction();disposeModel(r.model);}group.removeFromParent();edgeMat.dispose();edges.dispose();face.dispose();texCache.forEach(t=>t.dispose());matCache.forEach(m=>m.dispose());}};
+  return {sync,tick,dispose(){dead=true;clearFlights();canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointerleave',pointerLeave);for(const r of rigs){r.mixer.stopAllAction();disposeModel(r.model);}group.removeFromParent();edgeMat.dispose();edges.dispose();face.dispose();rimGeo.dispose();rimMat.dispose();shadowGeo.dispose();shadowTex.dispose();shadowMat.dispose();texCache.forEach(t=>t.dispose());matCache.forEach(m=>m.dispose());}};
 }

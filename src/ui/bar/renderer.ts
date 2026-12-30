@@ -7,7 +7,7 @@ import type {SpatialActions,SpatialState} from './spatialTypes';
 
 export type SceneQuality='low'|'medium'|'high'|'ultra';
 export type BarSceneHandle={dispose:()=>void;update:(playing:boolean,hue:string,eventKey:string,spatial:SpatialState|null)=>void};
-type Options={quality:SceneQuality;reduced:boolean;playing:boolean;hue:string;eventKey:string;onFailure:()=>void;onReady:()=>void;onModels:()=>void;spatial:SpatialState|null;actions:()=>SpatialActions};
+type Options={quality:SceneQuality;reduced:boolean;playing:boolean;hue:string;eventKey:string;onFailure:()=>void;onReady:()=>void;onModels:()=>void;spatial:SpatialState|null;actions:()=>SpatialActions;adaptive?:boolean};
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 function seeded(seed:number){return ()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};}
 
@@ -165,7 +165,7 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   for(const x of [-8.2,8.2])box(scene,x,.1,0,.28,.15,14.6,stone);
   for(const z of [-7.2,7.2])box(scene,0,.1,z,16.6,.15,.26,stone);
   // Bar table: pedestal, four supports, polished wood, felt and brass inlay.
-  const table=new T.Group();table.scale.set(.75,1,.75);scene.add(table);
+  const table=new T.Group();table.scale.set(.69,1,.69);scene.add(table);
   cyl(table,0,.23,0,1.22,1.37,.22,metal,48);
   cyl(table,0,.82,0,.25,.36,1.13,metal);
   ring(table,0,.5,0,.84,.045,brass);
@@ -177,7 +177,7 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   ring(table,0,1.38,0,2.35,.019,accentMat);
   // Chairs face the table; all geometry is generated locally.
   for(const phi of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
-    const chair=new T.Group();chair.position.set(Math.sin(phi)*2.43,0,Math.cos(phi)*2.43);chair.rotation.y=phi;scene.add(chair);
+    const chair=new T.Group();chair.position.set(Math.sin(phi)*2.17,0,Math.cos(phi)*2.17);chair.rotation.y=phi;scene.add(chair);
     box(chair,0,.82,0,1.12,.16,.94,plastic);
     for(const x of [-.39,.39])for(const z of [-.33,.35]){
       const leg=box(chair,x,.45,z,.13,.72,.13,plastic);leg.rotation.z=x>0?-.055:.055;
@@ -310,19 +310,19 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),postMaterial);quad.frustumCulled=false;screenScene.add(quad);
   const prev=new T.Matrix4(),vp=new T.Matrix4();const startTime=performance.now();let first=true,dead=false,frame=0,lastTime=0,playing=options.playing,eventKey=options.eventKey,impulse=0;
   const base=new T.Vector3(),focus=new T.Vector3(),targetCamera=new T.Vector3();
-  let spatial:ReturnType<typeof createSpatialTable>|null=null;
+  let spatial:ReturnType<typeof createSpatialTable>|null=null;let adaptiveRatio=1,measured=0,frameSum=0;
   const resize=()=>{
     const w=Math.max(1,mount.clientWidth),h=Math.max(1,mount.clientHeight);
     const maxPixels=ultra?2200000:high?1450000:medium?850000:500000;
-    const ratio=Math.min(window.devicePixelRatio||1,ultra?1.65:high?1.25:medium?1:.85,Math.sqrt(maxPixels/(w*h)));
+    const ratio=Math.min(window.devicePixelRatio||1,ultra?1.65:high?1.25:medium?1:.85,Math.sqrt(maxPixels/(w*h)))*adaptiveRatio;
     renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);target.setSize(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio)));
     camera.aspect=w/h;camera.updateProjectionMatrix();particleMat.uniforms.pixelRatio.value=ratio;first=true;
   };
   const render=(now:number)=>{
     if(dead)return;
     const time=options.reduced?0:(now-startTime)/1000;
-    const dt=clamp((now-lastTime)/1000,0,.1);
-    if(playing){base.set(0,2.39,2.88);focus.set(0,1.47,-1.15);camera.fov=camera.aspect<.82?78:60;}else{base.set(5.5,4.8,9.5);focus.set(0,1.3,-1.5);camera.fov=42;}camera.updateProjectionMatrix();
+    const dt=clamp((now-lastTime)/1000,0,.1);if(options.adaptive&&!options.reduced&&!first){measured++;frameSum+=dt;if(measured>=42){const avg=frameSum/measured;const next=avg>.055?Math.max(.65,adaptiveRatio*.88):avg<.024?Math.min(1,adaptiveRatio+.04):adaptiveRatio;measured=0;frameSum=0;if(next!==adaptiveRatio){adaptiveRatio=next;resize();}}}
+    if(playing){base.set(0,2.40,2.65);focus.set(0,1.52,-1.06);camera.fov=camera.aspect<.82?78:57;}else{base.set(5.5,4.8,9.5);focus.set(0,1.3,-1.5);camera.fov=42;}camera.updateProjectionMatrix();
     // Mild, bounded camera drift; never moves the interactive DOM cards.
     targetCamera.copy(base);
     if(!options.reduced){targetCamera.x+=Math.sin(time*.24)*(playing?.015:.35)+impulse*(playing?.025:.38);targetCamera.y+=Math.sin(time*.17)*(playing?.012:.09);targetCamera.z+=Math.cos(time*.2)*(playing?.012:.12);impulse*=Math.exp(-dt*3.8);}

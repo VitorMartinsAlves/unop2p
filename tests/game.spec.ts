@@ -51,6 +51,7 @@ test('3D boteco renders with reduced motion and can be disabled',async({page})=>
 test('immersive table loads both rigged avatars and accepts spatial deck input',async({page})=>{
   test.setTimeout(120000);const errors:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{localStorage.setItem('unop2p_sound','off');let seed=42;Math.random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};});
   await page.setViewportSize({width:960,height:540});await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/unop2p/');await page.getByRole('button',{name:'Jogar contra o bot'}).click();
   await page.getByRole('button',{name:'Começar partida'}).click();await page.getByLabel('Qualidade do cenário 3D').selectOption('low');
@@ -60,6 +61,11 @@ test('immersive table loads both rigged avatars and accepts spatial deck input',
   const screen=await page.screenshot({type:'jpeg',quality:35,path:'test-results/3d-preview.jpg'});
   console.log('UNOP2P_PREVIEW_JPEG:'+screen.toString('base64'));
   const rect=await canvas.boundingBox();expect(rect).not.toBeNull();
+  const id=await canvas.getAttribute('data-card-id');expect(id).toBeTruthy();
+  const cx=Number(await canvas.getAttribute('data-card-x')),cy=Number(await canvas.getAttribute('data-card-y'));
+  await page.mouse.click(rect!.x+rect!.width*cx/100,rect!.y+rect!.height*cy/100);
+  await expect(page.locator('.hand-cards .game-card')).toHaveCount(6,{timeout:15000});
+  await expect(page.locator('.turn-banner')).toHaveText('Sua vez',{timeout:20000});
   const x=Number(await canvas.getAttribute('data-deck-x')),y=Number(await canvas.getAttribute('data-deck-y'));
   expect(x).toBeGreaterThan(0);expect(x).toBeLessThan(100);expect(y).toBeGreaterThan(0);expect(y).toBeLessThan(100);
   const count=await page.locator('.spatial-buy').innerText();

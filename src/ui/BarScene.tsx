@@ -19,7 +19,7 @@ export default function BarScene(props:Props){
     const failed=()=>{if(!cancelled){setStatus('fallback');queueMicrotask(()=>{instance?.dispose();instance=null;handle.current=null;});}};
     import('./bar/renderer').then(({createBarScene})=>{
       if(cancelled)return;
-      try{instance=createBarScene(element,{...latest.current,quality:actual,reduced,actions:()=>latest.current.actions,onFailure:failed,onModels:()=>{if(!cancelled)setModels(true);},onReady:()=>{if(!cancelled)setStatus('ready');}});handle.current=instance;}catch{failed();}
+      try{instance=createBarScene(element,{...latest.current,quality:actual,reduced,adaptive:quality==='auto',actions:()=>latest.current.actions,onFailure:failed,onModels:()=>{if(!cancelled)setModels(true);},onReady:()=>{if(!cancelled)setStatus('ready');}});handle.current=instance;}catch{failed();}
     }).catch(failed);
     return()=>{cancelled=true;instance?.dispose();instance=null;handle.current=null;};
   },[quality,reduced]);
