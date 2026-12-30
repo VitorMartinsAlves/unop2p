@@ -31,7 +31,7 @@ function texture(card?:Card){
   else{c.font='800 32px system-ui';c.fillStyle='#c3f0bb';c.fillText('UNOP2P',192,440);}
   const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
 }
-type Rig={root:T.Group;model:T.Group;bone:(s:string)=>T.Bone|undefined;mixer:T.AnimationMixer;headMesh:T.Mesh[];localHide:T.Mesh[];local:boolean;side:number;reaction:number;idle:T.AnimationAction|null;gesture:T.AnimationAction|null};
+type Rig={root:T.Group;model:T.Group;bone:(s:string)=>T.Bone|undefined;mixer:T.AnimationMixer;headMesh:T.Mesh[];localHide:T.Mesh[];fingerBase:Map<T.Bone,T.Quaternion>;local:boolean;side:number;reaction:number;idle:T.AnimationAction|null;gesture:T.AnimationAction|null};
 type Pose={p:T.Vector3;q:T.Quaternion;s:number};
 type Flight={mesh:T.Group;from:Pose;to:Pose;age:number;duration:number;landing:T.Group|null};
 function disposeModel(root:T.Object3D){
@@ -61,7 +61,8 @@ function solveArm(rig:Rig,side:'L'|'R',target:T.Vector3){
   const bend=start.clone().addScaledVector(dir,along).addScaledVector(pole,height);
   aim(upper,bend);aim(lower,start.clone().addScaledVector(dir,d));
   // Fingers face toward the held cards. The supplied GLB has individual finger joints.
-  const here=wrist.getWorldPosition(v());aim(wrist,here.clone().add(v(0,.75,.38*rig.side)));
+  const here=wrist.getWorldPosition(v());aim(wrist,here.clone().add(v(0,.44,.86*rig.side)));
+  for(const finger of ['Index','Middle','Ring','Pinky','Thumb'])for(const i of [2,3,4]){const joint=rig.bone(finger+i+side),rest=joint&&rig.fingerBase.get(joint);if(joint&&rest)joint.quaternion.copy(rest).multiply(new T.Quaternion().setFromAxisAngle(v(1),finger==='Thumb'?-.22:-.38));}
 }
 function poseRig(rig:Rig,local:boolean){
   rig.local=local;rig.side=local?-1:1;rig.root.position.set(0,-.48,local?SEAT_Z:-SEAT_Z);rig.root.rotation.y=local?Math.PI:0;
@@ -93,7 +94,7 @@ async function loadRig(url:string){
       }
     }
   });
-  const bone=(name:string)=>bones.get(normalized(name)),head=bone('Head'),torso=bone('Chest');
+  const bone=(name:string)=>bones.get(normalized(name)),head=bone('Head'),torso=bone('Chest');const fingerBase=new Map<T.Bone,T.Quaternion>();for(const [name,b] of bones)if(/^(index|middle|ring|pinky|thumb)[234][lr]$/.test(name))fingerBase.set(b,b.quaternion.clone());
   // Seated animation is authored for this rig, rather than playing the standing walk/idle clips.
   const tracks:T.KeyframeTrack[]=[];
   for(const [joint,amount] of [[head,.045],[torso,.028]] as const){
@@ -109,7 +110,7 @@ async function loadRig(url:string){
     gestureTracks.push(new T.QuaternionKeyframeTrack(joint.name+'.quaternion',[0,.28,.7],q.toArray().concat(tilt.toArray(),q.toArray())));
   }
   const gesture=gestureTracks.length?mixer.clipAction(new T.AnimationClip('Seated reaction',.7,gestureTracks)).play().setEffectiveWeight(0):null;
-  const rig:Rig={root,model,bone,mixer,headMesh,localHide,local:false,side:1,reaction:0,idle,gesture};
+  const rig:Rig={root,model,bone,mixer,headMesh,localHide,fingerBase,local:false,side:1,reaction:0,idle,gesture};
   poseRig(rig,false);return rig;
 }
 export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canvas:HTMLCanvasElement,opts:{reduced:boolean;onModels:()=>void;onFailure:()=>void;onInvalidate:()=>void;actions:()=>SpatialActions}){
@@ -165,8 +166,8 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
   function visibleCards(s:SpatialState){return s.blocked?[]:s.hand.slice(s.page*s.pageSize,(s.page+1)*s.pageSize);}
   function fanPose(index:number,total:number,highlight=false):Pose{
     const t=total<=1?0:(index/(total-1)-.5)*2;
-    const scale=clamp(camera.aspect*.80,.54,.77),span=Math.min(.94,camera.aspect*.72);
-    const p=v(t*span/2,1.72+.075*(1-t*t)+(highlight?.07:0),1.72+index*.006+(highlight?.025:0));
+    const scale=clamp(camera.aspect*.76,.52,.70),span=Math.min(.91,camera.aspect*.69);
+    const p=v(t*span/2,1.77+.07*(1-t*t)+(highlight?.07:0),1.64+index*.006+(highlight?.025:0));
     return {p,q:new T.Quaternion().setFromEuler(new T.Euler(-.46,0,-t*.28)),s:scale};
   }
   function sync(s:SpatialState|null){
@@ -232,8 +233,8 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
       if(!opts.reduced){rig.idle?.setEffectiveWeight(1-rig.reaction*.65);rig.gesture?.setEffectiveWeight(rig.reaction*.65);rig.mixer.update(dt);}
       rig.reaction=Math.max(0,rig.reaction-dt*1.7);
       const n=opts.reduced?0:Math.sin(time*2.1)*.012;
-      const left=rig.local?v(-.23,1.57+n,1.79):v(.20,1.58+n,-1.78);
-      const right=rig.local?v(.23,1.57+n,1.79):v(-.20,1.58+rig.reaction*.14,-1.78+rig.reaction*.26);
+      const left=rig.local?v(-.30,1.60+n,1.72):v(.20,1.58+n,-1.78);
+      const right=rig.local?v(.30,1.60+n,1.72):v(-.20,1.58+rig.reaction*.14,-1.78+rig.reaction*.26);
       rig.root.updateMatrixWorld(true);solveArm(rig,'L',left);solveArm(rig,'R',right);
     }
     const app=canvas.closest<HTMLElement>('.app');if(app){

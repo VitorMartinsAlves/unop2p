@@ -81,3 +81,6 @@
 .audio-settings{position:absolute;right:clamp(12px,4vw,64px);top:calc(100% + 8px);background:#172b2c;color:#f8f1de;padding:14px 17px;width:min(248px,calc(100vw - 24px));border:1px solid #a4b8a1;border-radius:13px;box-shadow:0 12px 40px #0006;z-index:12;pointer-events:auto;display:grid;gap:9px}
 .audio-settings label{display:grid;gap:3px;font-size:12px}.audio-settings input{width:100%;accent-color:#e6c56d}.audio-settings button{min-height:34px;font-size:12px}
 @media(max-width:480px){.top-actions{gap:4px}.top-actions .icon-button{width:34px;height:40px}.scene-quality{max-width:70px}.brand{font-size:17px;gap:5px}.brand-mark{width:29px;height:29px}}
+
+.immersive-game:has(.bar-scene[data-scene-status="ready"]) .hand-hint{position:absolute;bottom:67px;left:clamp(10px,3vw,38px);max-width:150px;text-align:left;line-height:1.3;background:#211b137d;padding:4px 6px;border-radius:5px}
+@media(max-width:640px){.immersive-game:has(.bar-scene[data-scene-status="ready"]) .hand-hint{max-width:100px;font-size:10px;bottom:65px}.topbar{padding-inline:9px}.brand{white-space:nowrap}}

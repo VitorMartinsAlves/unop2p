@@ -71,6 +71,21 @@ test('immersive table loads both rigged avatars and accepts spatial deck input',
   const count=await page.locator('.spatial-buy').innerText();
   await page.mouse.click(rect!.x+rect!.width*x/100,rect!.y+rect!.height*y/100);
   await expect(page.locator('.spatial-buy')).not.toHaveText(count,{timeout:15000});
+  await page.getByLabel('Qualidade do cenário 3D').selectOption('high');
+  await expect(page.locator('.bar-scene--game')).toHaveAttribute('data-scene-status','ready',{timeout:60000});
+  const high=await page.screenshot({type:'jpeg',quality:45,path:'test-results/3d-high.jpg'});console.log('UNOP2P_HIGH_JPEG:'+high.toString('base64'));
   await page.getByLabel('Qualidade do cenário 3D').selectOption('off');await expect(page.locator('.hand-cards')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('immersive mode on portrait touch viewport keeps the hand pages and viewport accessible',async({page})=>{
+  test.setTimeout(120000);
+  await page.setViewportSize({width:390,height:780});await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/unop2p/');await page.getByRole('button',{name:'Jogar contra o bot'}).click();await page.getByRole('button',{name:'Começar partida'}).click();
+  await page.getByLabel('Qualidade do cenário 3D').selectOption('low');
+  await expect(page.locator('.bar-scene--game')).toHaveAttribute('data-scene-status','ready',{timeout:60000});
+  const next=page.getByLabel('Próximas cartas');await expect(next).toBeEnabled();await next.click();
+  await expect(page.locator('.spatial-pages')).toContainText('2/2');await expect(page.getByLabel('Cartas anteriores')).toBeEnabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.screenshot({type:'jpeg',quality:45,path:'test-results/3d-mobile.jpg'});
 });

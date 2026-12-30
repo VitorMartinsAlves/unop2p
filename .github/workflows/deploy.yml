@@ -42,7 +42,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: immersive-visual-check
-          path: test-results/3d-preview.jpg
+          path: test-results/3d-*.jpg
           if-no-files-found: ignore
       - name: Commit dependency lockfile
         if: steps.lock.outputs.exists == 'false' && github.ref == 'refs/heads/main'

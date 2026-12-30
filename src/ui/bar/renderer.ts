@@ -80,9 +80,10 @@ void main(){
     float noise=.78+.22*sin(p.x*1.7+p.z*.72+sin(p.y*2.)+time*.09);
     vec3 a=vec3(-3.65,4.08,-3.05),b=vec3(3.65,4.08,-3.05);
     float lights=coneLight(p,a,normalize(vec3(.44,-1.,.22)))+coneLight(p,b,normalize(vec3(-.44,-1.,.22)));
-    float density=mist*noise+.035*lights;
+    float sunbeam=smoothstep(0.,1.,-p.x+1.)*exp(-pow((p.y-2.4+p.x*.20)*.75,2.))*(1.-smoothstep(0.,5.,abs(p.z+1.8)));
+    float density=mist*noise+.035*lights+.006*sunbeam;
     float phase=henyey(dot(ray,normalize(vec3(.35,-1.,.3))),.28);
-    scattered+=transmittance*stepSize*noise*(vec3(.47,.62,.59)*mist*.25+vec3(1.,.63,.29)*lights*.073*phase);
+    scattered+=transmittance*stepSize*noise*(vec3(.47,.62,.59)*mist*.25+vec3(1.,.63,.29)*lights*.073*phase+vec3(1.,.54,.19)*sunbeam*.0065);
     transmittance*=exp(-density*stepSize);
   }
   color=color*transmittance+scattered+accent*.004;
@@ -203,8 +204,8 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   box(scene,0,5.28,-2.4,17,.2,10,plaster);
   const tileBatch=new T.InstancedMesh(new T.BoxGeometry(1,1,1),wallTile,5*(31+25));let tileIndex=0;const tileTransform=new T.Object3D();wallTile.normalMap=normalMap;wallTile.normalScale.set(.27,.27);
   for(let row=0;row<5;row++){
-    for(let col=-15;col<=15;col++){tileTransform.position.set(col*.52,.33+row*.5,-7.29);tileTransform.scale.set(.49,.47,.035);tileTransform.updateMatrix();tileBatch.setMatrixAt(tileIndex++,tileTransform.matrix);}
-    for(let col=-12;col<=12;col++){tileTransform.position.set(7.75,.33+row*.5,col*.56);tileTransform.scale.set(.035,.47,.53);tileTransform.updateMatrix();tileBatch.setMatrixAt(tileIndex++,tileTransform.matrix);}
+    for(let col=-15;col<=15;col++){tileTransform.position.set(col*.52,.33+row*.5,-7.29);tileTransform.scale.set(.49,.47,.035);tileTransform.updateMatrix();tileBatch.setMatrixAt(tileIndex,tileTransform.matrix);tileBatch.setColorAt(tileIndex++,new T.Color().setRGB(.93+rng()*.07,.89+rng()*.11,.84+rng()*.16));}
+    for(let col=-12;col<=12;col++){tileTransform.position.set(7.75,.33+row*.5,col*.56);tileTransform.scale.set(.035,.47,.53);tileTransform.updateMatrix();tileBatch.setMatrixAt(tileIndex,tileTransform.matrix);tileBatch.setColorAt(tileIndex++,new T.Color().setRGB(.93+rng()*.07,.89+rng()*.11,.84+rng()*.16));}
   }tileBatch.receiveShadow=true;scene.add(tileBatch);
   for(const z of [-6.9,-1.1,5.7])box(scene,-7.7,2.55,z,.30,5.1,.38,brick);
   box(scene,-7.7,4.82,0,.34,.6,14.7,darkWood);
