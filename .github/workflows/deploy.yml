@@ -25,6 +25,10 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Validate
         run: npm run typecheck && npm run lint && npm test && npm run build
+      - name: Install E2E browser
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: npm run test:e2e
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
