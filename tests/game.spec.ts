@@ -57,7 +57,7 @@ test('immersive table loads both rigged avatars and accepts spatial deck input',
   await page.getByRole('button',{name:'Começar partida'}).click();await page.getByLabel('Qualidade do cenário 3D').selectOption('low');
   await expect(page.locator('.bar-scene--game')).toHaveAttribute('data-scene-status','ready',{timeout:60000});
   await expect(page.locator('.bar-scene--game')).toHaveAttribute('data-models-ready','true');
-  const canvas=page.locator('.bar-scene-canvas');await expect(canvas).toBeVisible();
+  const canvas=page.locator('.bar-scene-canvas');await expect(canvas).toBeVisible();await expect(canvas).toHaveAttribute('data-props-ready','true');
   const screen=await page.screenshot({type:'jpeg',quality:35,path:'test-results/3d-preview.jpg'});
   console.log('UNOP2P_PREVIEW_JPEG:'+screen.toString('base64'));
   const rect=await canvas.boundingBox();expect(rect).not.toBeNull();

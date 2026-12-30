@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import type {Card} from '../../game/types';
+import {createSpecialFx} from './specialFx';
+import {newSpecial,specialKind,SPECIAL} from './specialEvents';
 import {CARD_PALETTE,type SpatialActions,type SpatialState} from './spatialTypes';
 
 const W=.34,H=.50,THICK=.013;
@@ -33,7 +35,7 @@ function texture(card?:Card){
 }
 type Rig={root:T.Group;model:T.Group;bone:(s:string)=>T.Bone|undefined;mixer:T.AnimationMixer;headMesh:T.Mesh[];localHide:T.Mesh[];fingerBase:Map<T.Bone,T.Quaternion>;local:boolean;side:number;reaction:number;idle:T.AnimationAction|null;gesture:T.AnimationAction|null};
 type Pose={p:T.Vector3;q:T.Quaternion;s:number};
-type Flight={mesh:T.Group;from:Pose;to:Pose;age:number;duration:number;landing:T.Group|null};
+type Flight={mesh:T.Group;from:Pose;to:Pose;age:number;duration:number;arc:number;spin:number;landing:T.Group|null};
 function disposeModel(root:T.Object3D){
   const materials=new Set<T.Material>(),geometries=new Set<T.BufferGeometry>(),textures=new Set<T.Texture>();
   root.traverse(o=>{if(o instanceof T.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material]){materials.add(m);for(const value of Object.values(m))if(value instanceof T.Texture)textures.add(value);}}});
@@ -61,8 +63,8 @@ function solveArm(rig:Rig,side:'L'|'R',target:T.Vector3){
   const bend=start.clone().addScaledVector(dir,along).addScaledVector(pole,height);
   aim(upper,bend);aim(lower,start.clone().addScaledVector(dir,d));
   // Fingers face toward the held cards. The supplied GLB has individual finger joints.
-  const here=wrist.getWorldPosition(v());aim(wrist,here.clone().add(v(0,.44,.86*rig.side)));
-  for(const finger of ['Index','Middle','Ring','Pinky','Thumb'])for(const i of [2,3,4]){const joint=rig.bone(finger+i+side),rest=joint&&rig.fingerBase.get(joint);if(joint&&rest)joint.quaternion.copy(rest).multiply(new T.Quaternion().setFromAxisAngle(v(1),finger==='Thumb'?-.22:-.38));}
+  const here=wrist.getWorldPosition(v());aim(wrist,here.clone().add(rig.local?v(0,.44,.86*rig.side):v(side==='L'?-.14:.14,.96,-.13)));
+  for(const finger of ['Index','Middle','Ring','Pinky','Thumb'])for(const i of [2,3,4]){const joint=rig.bone(finger+i+side),rest=joint&&rig.fingerBase.get(joint);if(joint&&rest)joint.quaternion.copy(rest).multiply(new T.Quaternion().setFromAxisAngle(v(1),rig.local?(finger==='Thumb'?-.22:-.38):(finger==='Thumb'?-.36:-.58)));}
 }
 function poseRig(rig:Rig,local:boolean){
   rig.local=local;rig.side=local?-1:1;rig.root.position.set(0,-.48,local?SEAT_Z:-SEAT_Z);rig.root.rotation.y=local?Math.PI:0;
@@ -130,6 +132,7 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
   function createCard(card?:Card){const g=new T.Group(),edge=new T.Mesh(edges,edgeMat),front=new T.Mesh(face,material(card)),back=new T.Mesh(face,backMat);front.position.z=THICK/2+.001;back.position.z=-THICK/2-.001;back.rotation.y=Math.PI;edge.castShadow=true;edge.receiveShadow=true;const rim=new T.LineLoop(rimGeo,rimMat);rim.visible=false;g.add(edge,front,back,rim);return g;}
   const deck=new T.Group(),discard=new T.Group(),hand=new T.Group(),opponentHand=new T.Group(),air=new T.Group();
   group.add(deck,discard,hand,opponentHand,air);
+  const specialFx=createSpecialFx(group,opts.reduced);
   const deckCards:T.Group[]=[];for(let i=0;i<9;i++){const c=createCard();c.position.set(-.48,TABLE_Y+.008+i*.014,.16);c.rotation.x=-Math.PI/2;c.rotation.z=.025;deck.add(c);deckCards.push(c);}
   deck.userData.action='draw';
   const stackBase=new T.Group();group.add(stackBase);
@@ -144,7 +147,7 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
   const tablePose=(x:number,z:number,y=TABLE_Y+.09):Pose=>({p:v(x,y,z),q:new T.Quaternion().setFromAxisAngle(v(1),-Math.PI/2),s:1});
   function flight(card:Card|undefined,from:Pose,to:Pose,landing:T.Group|null){
     if(opts.reduced)return;
-    const mesh=createCard(card);air.add(mesh);apply(mesh,from);if(landing)landing.visible=false;flights.push({mesh,from,to,age:0,duration:.46,landing});
+    const mesh=createCard(card);air.add(mesh);apply(mesh,from);if(landing)landing.visible=false;const kind=card?specialKind(card.value):null,spec=kind&&landing===discardCard?SPECIAL[kind]:null;flights.push({mesh,from,to,age:0,duration:spec?.flight??.46,arc:spec?.arc??.40,spin:spec&&(kind==='wild'||kind==='reverse'||kind==='draw4')?Math.PI*2:0,landing});
   }
   function clearFlights(){for(const f of flights){air.remove(f.mesh);if(f.landing)f.landing.visible=true;}flights=[];}
   function loadModels(){
@@ -172,10 +175,10 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
   }
   function sync(s:SpatialState|null){
     snapshot=s;group.visible=!!s;
-    if(!s){last=null;clearFlights();return;}
+    if(!s){last=null;clearFlights();specialFx.clear();delete canvas.dataset.specialEffect;return;}
     loadModels();
     const switched=!last||last.viewer!==s.viewer||last.round!==s.round;
-    if(switched){clearFlights();assignSeats(s);}
+    if(switched){clearFlights();specialFx.clear();delete canvas.dataset.specialEffect;assignSeats(s);}
     if(s.blocked)clearFlights();
     const previous=last;
     const wanted=visibleCards(s),ids=new Set(wanted.map(x=>x.card.id));
@@ -185,11 +188,13 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
     const fromLocal=discarded&&prevHand.some(x=>x.card.id===s.discard.id);
     const destination=pose(discardCard);
     (discardCard.children[1] as T.Mesh).material=material(s.discard);discardCard.visible=!flights.some(f=>f.landing===discardCard);
+    const effect=switched?null:newSpecial(previous?.discard??null,s.discard);
+    if(effect){specialFx.trigger(effect,s.activeColor,!!fromLocal);canvas.dataset.specialEffect=effect;}
     if(discarded&&!s.blocked){
       for(let i=flights.length-1;i>=0;i--)if(flights[i].landing===discardCard){air.remove(flights[i].mesh);flights.splice(i,1);}
       const oldVisible=previous?visibleCards(previous):[];
       const oldIndex=oldVisible.findIndex(x=>x.card.id===s.discard.id);
-      const origin=fromLocal?fanPose(Math.max(0,oldIndex),Math.max(1,oldVisible.length)):({p:v(.04,1.72,-1.78),q:new T.Quaternion().setFromEuler(new T.Euler(.18,Math.PI,0)),s:.88});
+      const origin=fromLocal?fanPose(Math.max(0,oldIndex),Math.max(1,oldVisible.length)):({p:v(.04,1.74,-1.59),q:new T.Quaternion().setFromEuler(new T.Euler(.18,Math.PI,0)),s:.88});
       flight(s.discard,origin,destination,discardCard);
       if(!fromLocal){const opponent=rigs.find(r=>!r.local);if(opponent)opponent.reaction=1;}
     }
@@ -201,12 +206,12 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
       mesh.userData.legal=legal;mesh.children[3].visible=legal;mesh.visible=!flights.some(f=>f.landing===mesh);apply(mesh,fanPose(i,wanted.length,card.id===s.selected));
     }
     if(!switched&&previous&&s.opponent&&previous.opponent&&s.opponent.count>previous.opponent.count&&!s.blocked){
-      const to={p:v(0,1.72,-1.78),q:new T.Quaternion().setFromEuler(new T.Euler(.15,0,0)),s:.84};flight(undefined,tablePose(-.48,.16),to,null);const other=rigs.find(r=>!r.local);if(other)other.reaction=.85;
+      const to={p:v(0,1.74,-1.59),q:new T.Quaternion().setFromEuler(new T.Euler(.15,0,0)),s:.84};flight(undefined,tablePose(-.48,.16),to,null);const other=rigs.find(r=>!r.local);if(other)other.reaction=.85;
     }
     if(!switched&&previous?.lastAction!==s.lastAction&&/UNO|venceu|\+4|\+2/.test(s.lastAction)){const other=rigs.find(r=>!r.local);if(other)other.reaction=1;}
     const deckN=Math.min(9,Math.max(1,Math.ceil(s.deckCount/12)));deckCards.forEach((m,i)=>m.visible=i<deckN);
     const opponentCount=Math.min(8,s.opponent?.count||0);
-    opponentCards.forEach((m,i)=>{m.visible=i<opponentCount;const t=opponentCount<=1?0:(i/(opponentCount-1)-.5)*2;m.position.set(t*.28,1.72+.045*(1-t*t),-1.78+i*.006);m.scale.setScalar(.57);m.rotation.set(.18,0,-t*.4);});
+    opponentCards.forEach((m,i)=>{m.visible=i<opponentCount;const t=opponentCount<=1?0:(i/(opponentCount-1)-.5)*2;m.position.set(t*.29,1.76+.045*(1-t*t),-1.60+i*.006);m.scale.setScalar(.57);m.rotation.set(.06,0,-t*.38);});
     last=s;
     opts.onInvalidate();
   }
@@ -225,16 +230,16 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
   function project(point:T.Vector3){const p=point.clone().project(camera);return {x:(p.x*.5+.5)*100,y:(-p.y*.5+.5)*100};}
   function tick(dt:number,time:number){
     if(!snapshot||!group.visible)return;
-    const s=snapshot;const visible=visibleCards(s);
+    const s=snapshot;const visible=visibleCards(s);specialFx.tick(dt);
     for(let i=0;i<visible.length;i++){const id=visible[i].card.id,m=handCards.get(id);if(!m)continue;const dest=fanPose(i,visible.length,id===hovered||id===s.selected);m.position.lerp(dest.p,opts.reduced?1:Math.min(1,dt*15));m.quaternion.slerp(dest.q,opts.reduced?1:Math.min(1,dt*15));m.scale.setScalar(dest.s);}
-    for(let i=flights.length-1;i>=0;i--){const f=flights[i];f.age+=dt;const a=clamp(f.age/f.duration,0,1),e=a*a*(3-2*a);f.mesh.position.copy(f.from.p).lerp(f.to.p,e);f.mesh.position.y+=Math.sin(a*Math.PI)*.40;f.mesh.quaternion.copy(f.from.q).slerp(f.to.q,e);f.mesh.scale.setScalar(T.MathUtils.lerp(f.from.s,f.to.s,e));
+    for(let i=flights.length-1;i>=0;i--){const f=flights[i];f.age+=dt;const a=clamp(f.age/f.duration,0,1),e=a*a*(3-2*a);f.mesh.position.copy(f.from.p).lerp(f.to.p,e);f.mesh.position.y+=Math.sin(a*Math.PI)*f.arc;f.mesh.quaternion.copy(f.from.q).slerp(f.to.q,e);if(f.spin)f.mesh.rotateY(f.spin*e);f.mesh.scale.setScalar(T.MathUtils.lerp(f.from.s,f.to.s,e));
       if(a>=1){air.remove(f.mesh);if(f.landing)f.landing.visible=true;flights.splice(i,1);}}
     for(const rig of rigs){
       if(!opts.reduced){rig.idle?.setEffectiveWeight(1-rig.reaction*.65);rig.gesture?.setEffectiveWeight(rig.reaction*.65);rig.mixer.update(dt);}
       rig.reaction=Math.max(0,rig.reaction-dt*1.7);
       const n=opts.reduced?0:Math.sin(time*2.1)*.012;
-      const left=rig.local?v(-.30,1.60+n,1.72):v(.20,1.58+n,-1.78);
-      const right=rig.local?v(.30,1.60+n,1.72):v(-.20,1.58+rig.reaction*.14,-1.78+rig.reaction*.26);
+      const left=rig.local?v(-.30,1.60+n,1.72):v(.285,1.48+n,-1.87);
+      const right=rig.local?v(.30,1.60+n,1.72):v(-.285,1.48+rig.reaction*.06,-1.87+rig.reaction*.045);
       rig.root.updateMatrixWorld(true);solveArm(rig,'L',left);solveArm(rig,'R',right);
     }
     const app=canvas.closest<HTMLElement>('.app');if(app){
@@ -243,5 +248,5 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
       let playable=-1;for(let i=visible.length-1;i>=0;i--)if(visible[i].legal){playable=i;break;}if(playable>=0){const mesh=handCards.get(visible[playable].card.id);if(mesh){const p=project(mesh.localToWorld(v(-W/2+.045,H/2-.055,THICK/2+.006)));canvas.dataset.cardX=String(p.x);canvas.dataset.cardY=String(p.y);canvas.dataset.cardId=visible[playable].card.id;}}else{delete canvas.dataset.cardId;}
     }
   }
-  return {sync,tick,dispose(){dead=true;clearFlights();canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointerleave',pointerLeave);for(const r of rigs){r.mixer.stopAllAction();disposeModel(r.model);}group.removeFromParent();edgeMat.dispose();edges.dispose();face.dispose();rimGeo.dispose();rimMat.dispose();shadowGeo.dispose();shadowTex.dispose();shadowMat.dispose();texCache.forEach(t=>t.dispose());matCache.forEach(m=>m.dispose());}};
+  return {sync,tick,dispose(){dead=true;clearFlights();specialFx.dispose();canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointerleave',pointerLeave);for(const r of rigs){r.mixer.stopAllAction();disposeModel(r.model);}group.removeFromParent();edgeMat.dispose();edges.dispose();face.dispose();rimGeo.dispose();rimMat.dispose();shadowGeo.dispose();shadowTex.dispose();shadowMat.dispose();texCache.forEach(t=>t.dispose());matCache.forEach(m=>m.dispose());}};
 }
