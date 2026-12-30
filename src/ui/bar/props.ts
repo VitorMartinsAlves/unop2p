@@ -19,7 +19,7 @@ export function loadBarProps(scene:T.Scene,onReady:()=>void,onFailure:()=>void){
       if(glass){const clone=glass.clone(true);glass.matrixWorld.decompose(clone.position,clone.quaternion,clone.scale);obj=clone;}
     }
     const normalized=new T.Group();normalized.add(obj);
-    let bounds=new T.Box3().setFromObject(obj),size=bounds.getSize(new T.Vector3());
+    const bounds=new T.Box3().setFromObject(obj);let size=bounds.getSize(new T.Vector3());
     // Normalize unusual axis conventions while preserving authored model proportions.
     if(p.upright&&size.y<Math.max(size.x,size.z)*.55){obj.rotation.x-=Math.PI/2;obj.updateMatrixWorld(true);bounds.setFromObject(obj);size=bounds.getSize(size);}
     if(p.longX&&size.z>size.x){obj.rotation.y+=Math.PI/2;obj.updateMatrixWorld(true);bounds.setFromObject(obj);size=bounds.getSize(size);}

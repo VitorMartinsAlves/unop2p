@@ -89,3 +89,24 @@ test('immersive mode on portrait touch viewport keeps the hand pages and viewpor
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({type:'jpeg',quality:45,path:'test-results/3d-mobile.jpg'});
 });
+
+test('special draw four launches a real WebGL effect after color choice',async({page})=>{
+  test.setTimeout(120000);
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error'&&m.text().includes('THREE.WebGLProgram'))errors.push(m.text());});
+  await page.setViewportSize({width:960,height:540});await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/unop2p/');await page.getByRole('button',{name:'Jogar contra o bot'}).click();
+  await page.evaluate(()=>{document.addEventListener('click',()=>{let seed=5;Math.random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};},{capture:true,once:true});});
+  await page.getByRole('button',{name:'Começar partida'}).click();await page.getByLabel('Qualidade do cenário 3D').selectOption('low');
+  await expect(page.locator('.bar-scene--game')).toHaveAttribute('data-scene-status','ready',{timeout:60000});
+  const canvas=page.locator('.bar-scene-canvas');const rect=await canvas.boundingBox();expect(rect).not.toBeNull();
+  const x=Number(await canvas.getAttribute('data-card-x')),y=Number(await canvas.getAttribute('data-card-y'));
+  await page.mouse.click(rect!.x+rect!.width*x/100,rect!.y+rect!.height*y/100);
+  await expect(page.getByRole('dialog',{name:'Escolha uma cor'})).toBeVisible({timeout:10000});
+  await page.getByRole('button',{name:'Escolher Vermelho'}).click();
+  await expect(canvas).toHaveAttribute('data-special-effect','draw4',{timeout:15000});
+  await page.waitForTimeout(250);
+  await page.screenshot({type:'jpeg',quality:40,path:'test-results/3d-special.jpg'});
+  expect(errors).toEqual([]);
+});
