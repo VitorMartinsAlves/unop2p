@@ -17,20 +17,20 @@ npm run build
 
 - **Bot:** partida com adversário local.
 - **Local:** duas pessoas no mesmo navegador, alternando as mãos com tela de privacidade.
-- **P2P:** anfitrião cria oferta; convidado cola oferta e gera resposta; anfitrião cola resposta. Quando o DataChannel abre, o anfitrião inicia a partida.
+- **P2P:** anfitrião cria uma sala, copia o link e envia ao convidado. O convidado abre o link, informa o nome e entra. A sinalização é automática pelo PeerJS Cloud; quando os dois estão conectados, o anfitrião inicia a partida.
 - Combine cor/número/ação, compre quando necessário e declare UNO ao ficar com uma carta.
 
 ## Arquitetura
 
 - `src/game/engine.ts`: motor de regras isolado, cópia de estado por ação.
 - `src/game/bot.ts`: decisão do adversário local.
-- `src/network/peer.ts`: WebRTC com sinalização manual e coleta ICE.
+- `src/network/peer.ts`: WebRTC DataChannel via PeerJS, com sinalização automática e convites aleatórios de 80 bits.
 - `src/App.tsx`: interface, estado e orquestração de partidas.
 - `src/ui/Card.tsx`: cartas originais baseadas em CSS.
 
 ## Privacidade e limitações
 
-O anfitrião valida ações e envia somente o estado filtrado de cada cliente. Não é um sistema antitrapaça contra o próprio anfitrião. STUN público não substitui TURN; NATs restritivos podem impedir conexão. As trocas de oferta/resposta são manuais, e redes desconectadas exigem nova negociação. Não existe armazenamento em servidor.
+O anfitrião valida ações e envia somente o estado filtrado de cada cliente. Não é um sistema antitrapaça contra o próprio anfitrião. STUN público não substitui TURN; NATs restritivos podem impedir conexão. PeerJS Cloud é um serviço público e gratuito de sinalização, sem garantia de disponibilidade; a lógica da partida não roda nele. O convite funciona enquanto o anfitrião mantém a sala aberta. A reconexão ao mesmo link é possível enquanto o anfitrião mantém o estado em memória. Não existe armazenamento de partidas em servidor.
 
 ## Publicação
 
@@ -38,7 +38,7 @@ Configure GitHub Pages com **GitHub Actions** como origem. A workflow em `.githu
 
 ## Testes
 
-`npm test` executa Vitest. Testes de dois navegadores e ICE em redes reais exigem ambiente com conectividade de ponta a ponta.
+`npm test` executa Vitest. `npm run test:e2e` usa Playwright e um PeerServer local exclusivo de testes para validar a conexão WebRTC entre dois navegadores sem depender do serviço público. A conectividade entre redes reais precisa ser validada separadamente.
 
 ## Roadmap
 

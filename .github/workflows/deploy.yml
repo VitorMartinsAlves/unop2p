@@ -24,7 +24,7 @@ jobs:
       - name: Check lockfile
         id: lock
         run: |
-          if [ -f package-lock.json ]; then echo 'exists=true' >> "$GITHUB_OUTPUT"; else echo 'exists=false' >> "$GITHUB_OUTPUT"; fi
+          if node -e 'const p=require("./package.json"),l=require("./package-lock.json").packages[""];process.exit(JSON.stringify(Object.entries(p.dependencies).sort())===JSON.stringify(Object.entries(l.dependencies).sort())&&JSON.stringify(Object.entries(p.devDependencies).sort())===JSON.stringify(Object.entries(l.devDependencies).sort())?0:1)'; then echo 'exists=true' >> "$GITHUB_OUTPUT"; else echo 'exists=false' >> "$GITHUB_OUTPUT"; fi
       - name: Install
         run: |
           if [ "${{ steps.lock.outputs.exists }}" = 'true' ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
