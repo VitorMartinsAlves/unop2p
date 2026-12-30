@@ -59,3 +59,12 @@ Configure GitHub Pages com **GitHub Actions** como origem. A workflow em `.githu
 ## Nota legal
 
 Este é um jogo independente, não afiliado nem endossado pelos titulares da marca UNO. As artes foram criadas para o projeto.
+
+## Cenário 3D de boteco
+
+Cenário original procedural com mesa redonda, cadeiras de plástico, geladeiras, balcão, copos, azulejos e rua ao entardecer. Renderização isolada em Three.js/WebGL 2; interface e regras permanecem em React.
+
+- Slope masking pela normal do terreno, materiais PBR e emissivos, shadow mapping PCF, iluminação por ambiente PMREM.
+- Atmosfera analítica Sky, iluminação volumétrica aproximada por raymarching limitado pela profundidade, reflexos planares do piso.
+- Partículas atualizadas na GPU e motion blur de câmera por reprojeção de profundidade (não é blur por objeto).
+- Auto/Alto/Leve/Off, resolução limitada e redução do movimento conforme preferência do dispositivo. WebGL indisponível: fallback CSS. A aba invisível pausa a renderização. Não requer API ou servidor adicional.

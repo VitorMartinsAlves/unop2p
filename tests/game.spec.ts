@@ -1,4 +1,6 @@
-import {test,expect} from '@playwright/test';test('home to bot match',async({page})=>{await page.goto('/unop2p/');await expect(page.getByRole('heading',{name:/A mesa é sua/})).toBeVisible();await page.getByRole('button',{name:'Jogar contra o bot'}).click();await page.getByRole('button',{name:'Começar partida'}).click();await expect(page.getByText('RODADA 1')).toBeVisible();await expect(page.getByText('Descarte',{exact:true})).toBeVisible();});test('a room creates a shareable short invitation',async({page})=>{
+import {test,expect} from '@playwright/test';
+test.beforeEach(async({context})=>{await context.addInitScript(()=>localStorage.setItem('unop2p_visual_quality','off'));});
+test('home to bot match',async({page})=>{await page.goto('/unop2p/');await expect(page.getByRole('heading',{name:/A mesa é sua/})).toBeVisible();await page.getByRole('button',{name:'Jogar contra o bot'}).click();await page.getByRole('button',{name:'Começar partida'}).click();await expect(page.getByText('RODADA 1')).toBeVisible();await expect(page.getByText('Descarte',{exact:true})).toBeVisible();});test('a room creates a shareable short invitation',async({page})=>{
   await page.goto('/unop2p/');await page.getByRole('button',{name:'Jogar com amigos'}).click();await page.getByRole('button',{name:'Criar sala',exact:true}).click();
   const link=page.getByLabel('Link da sala');await expect(link).toBeVisible({timeout:15000});
   const invite=new URL(await link.inputValue());expect(invite.pathname).toBe('/unop2p/');expect(invite.searchParams.get('room')).toMatch(/^[a-f0-9]{20}$/);
@@ -7,7 +9,7 @@ import {test,expect} from '@playwright/test';test('home to bot match',async({pag
 });
 
 test('two browsers join by invitation and synchronize real WebRTC game',async({browser})=>{
-  test.setTimeout(90000);const host=await browser.newPage();const guest=await browser.newPage();
+  test.setTimeout(90000);const host=await browser.newPage();const guest=await browser.newPage();await host.addInitScript(()=>localStorage.setItem('unop2p_visual_quality','off'));await guest.addInitScript(()=>localStorage.setItem('unop2p_visual_quality','off'));
   try{
     await host.goto('/unop2p/');await host.getByRole('button',{name:'Jogar com amigos'}).click();await host.getByLabel('Seu nome').fill('Anfitriao');await host.getByRole('button',{name:'Criar sala',exact:true}).click();
     const link=await host.getByLabel('Link da sala').inputValue({timeout:15000});await guest.goto(link);await guest.getByLabel('Seu nome').fill('Convidada');await guest.getByRole('button',{name:'Entrar na sala',exact:true}).click();
@@ -33,4 +35,15 @@ test('room links expose social preview without JavaScript',async({request})=>{
     expect(html).toContain('property="og:title"');expect(html).toContain('property="og:description"');expect(html).toContain('property="og:image" content="https://vitormartinsalves.github.io/unop2p/social-preview-v1.jpg"');
   }
   const artwork=await request.get('/unop2p/social-preview-v1.jpg');expect(artwork.ok()).toBe(true);expect(artwork.headers()['content-type']).toContain('image/jpeg');const bytes=await artwork.body();expect(bytes[0]).toBe(255);expect(bytes[1]).toBe(216);expect(bytes.length).toBeLessThan(300000);
+});
+
+test('3D boteco renders with reduced motion and can be disabled',async({page})=>{
+  test.setTimeout(60000);const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&m.text().includes('THREE.WebGLProgram'))errors.push(m.text());});
+  await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/unop2p/');
+  await page.getByLabel('Qualidade do cenário 3D').selectOption('low');
+  await expect(page.locator('.bar-scene')).toHaveAttribute('data-scene-status','ready',{timeout:40000});
+  await expect(page.locator('.bar-scene canvas')).toBeVisible();
+  await page.getByLabel('Qualidade do cenário 3D').selectOption('off');
+  await expect(page.locator('.bar-scene canvas')).toHaveCount(0);expect(errors).toEqual([]);
 });

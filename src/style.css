@@ -21,3 +21,21 @@
 
 /* Keep heading phrases and panel navigation visually separate. */
 .hero-copy h1 em{display:block}.panel>.back-link{display:flex;width:max-content;margin-bottom:7px}
+
+/* The 3D stage is deliberately non-interactive: real game controls stay in the DOM. */
+.app{isolation:isolate}
+.bar-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;opacity:0;transition:opacity .5s ease}
+.bar-scene[data-scene-status="ready"]{opacity:1}
+.bar-scene-mount,.bar-scene-canvas{width:100%;height:100%;display:block}
+.bar-scene--home{left:40%;top:80px;mask-image:linear-gradient(to right,transparent,#000 24%);bottom:0}
+.bar-scene--home::after,.bar-scene--game::after{content:"";position:absolute;inset:0;pointer-events:none}
+.bar-scene--home::after{background:linear-gradient(0deg,#101d1a92,transparent 30%,transparent 85%,#111d1b48)}
+.bar-scene--game::after{background:linear-gradient(180deg,#0b161bba 0%,#111b1b30 28%,#111b1b26 62%,#0c171bd9 100%),radial-gradient(ellipse at 50% 43%,#121b1b07,#0b151b74 95%)}
+.app:has(.bar-scene--home[data-scene-status="ready"]) .floating-card,.app:has(.bar-scene--home[data-scene-status="ready"]) .hero-ring,.app:has(.bar-scene--home[data-scene-status="ready"]) .hero-orb,.app:has(.bar-scene--home[data-scene-status="ready"]) .hero-art::before{visibility:hidden}
+.app:has(.bar-scene--game[data-scene-status="ready"]) .board::before{background:radial-gradient(ellipse,#142a28a0 0%,#142a2848 58%,transparent 76%);border-color:#ffdd9a32;box-shadow:none}
+.app:has(.bar-scene--game[data-scene-status="ready"]) .pile-wrapper,.app:has(.bar-scene--game[data-scene-status="ready"]) .last-action{text-shadow:0 2px 6px #000,0 1px 2px #000}
+.scene-quality{background:#15282b;color:#e5f0eb;border:1px solid var(--line);border-radius:13px;min-height:44px;padding:0 9px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;max-width:120px;color-scheme:dark}
+.scene-quality:focus-visible{outline:2px solid #a9edaf;outline-offset:3px}
+@media(max-width:850px){.bar-scene--home{top:68px;left:0;bottom:auto;height:300px;mask-image:linear-gradient(to bottom,#000 64%,transparent)}}
+@media(max-width:480px){.bar-scene--home{top:60px;height:250px}.top-actions{gap:5px}.scene-quality{max-width:78px;padding:0 4px;font-size:11px}.top-actions .icon-button{width:40px}}
+@media(prefers-reduced-motion:reduce){.bar-scene{transition:none}}
