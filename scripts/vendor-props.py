@@ -17,7 +17,16 @@ GRAB = {
     "cooler": ("props/drink-cooler-outdoor", "drink-cooler-outdoor/drink-cooler-outdoor.glb"),
     "counter": ("furniture/tavern-bar-counter", "tavern-bar-counter/tavern-bar-counter.glb"),
     "glass": ("food/dinner-plate", "dinner-plate/dinner-plate-light.glb"),
+    "street-cafe": ("buildings/cafe-building", "cafe-building/cafe-building-light.glb"),
+    "street-market": ("buildings/convenience-store", "convenience-store/convenience-store-light.glb"),
+    "street-corner": ("buildings/corner-shop", "corner-shop/corner-shop-light.glb"),
+    "street-house": ("buildings/townhouse", "townhouse/townhouse.glb"),
+    "utility-pole": ("city/utility-pole", "utility-pole/utility-pole.glb"),
+    "street-light": ("city/street-light", "street-light/street-light.glb"),
 }
+SURFACES = {"asphalt": "asphalt_01", "pavement": "concrete_pavement", "terracotta": "terracotta_floor_tiles", "plaster": "painted_plaster_wall"}
+TEXTURES = ROOT.parent.parent / "textures" / "street"
+
 def fetch(url):
     for attempt in range(3):
         try:
@@ -93,4 +102,21 @@ def main():
         manifest[name]={"source":source,"license":"CC0","bytes":len(data),"sha256":hashlib.sha256(data).hexdigest()}
         print(name, len(data), flush=True)
     (ROOT/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+    TEXTURES.mkdir(parents=True,exist_ok=True)
+    maps={}
+    for name, aid in SURFACES.items():
+        meta=json.loads(fetch("https://api.polyhaven.com/files/"+aid))
+        record={"source":"https://polyhaven.com/a/"+aid,"license":"CC0","files":{}}
+        for channel in ("diff","nor_gl","rough"):
+            path=TEXTURES/(name+"-"+channel+".jpg")
+            data=path.read_bytes() if path.exists() else b""
+            if not data.startswith(b"\xff\xd8"):
+                entry=meta[channel]["1k"]["jpg"]
+                data=fetch(entry["url"])
+                if not data.startswith(b"\xff\xd8"): raise ValueError("Invalid JPEG "+name+" "+channel)
+                path.write_bytes(data)
+            record["files"][path.name]={"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest()}
+            print(path.name,len(data),flush=True)
+        maps[name]=record
+    (TEXTURES/"manifest.json").write_text(json.dumps(maps,indent=2)+"\n")
 if __name__=="__main__": main()
