@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 concurrency:
@@ -21,14 +21,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check lockfile
+        id: lock
+        run: |
+          if [ -f package-lock.json ]; then echo 'exists=true' >> "$GITHUB_OUTPUT"; else echo 'exists=false' >> "$GITHUB_OUTPUT"; fi
       - name: Install
-        run: npm install --no-audit --no-fund
+        run: |
+          if [ "${{ steps.lock.outputs.exists }}" = 'true' ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
       - name: Validate
         run: npm run typecheck && npm run lint && npm test && npm run build
       - name: Install E2E browser
         run: npx playwright install --with-deps chromium
       - name: Browser tests
         run: npm run test:e2e
+      - name: Commit dependency lockfile
+        if: steps.lock.outputs.exists == 'false' && github.ref == 'refs/heads/main'
+        run: |
+          git add package-lock.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'chore: lock dependency versions'
+          git push origin HEAD:main
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
