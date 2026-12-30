@@ -64,5 +64,41 @@
     "license": "CC0",
     "bytes": 779408,
     "sha256": "33e455e66b297a323cf38cd8f7389d2e4d202308fa182fccdba92bf061dfe48b"
+  },
+  "street-cafe": {
+    "source": "https://grab3d.com/models/buildings/cafe-building/",
+    "license": "CC0",
+    "bytes": 1528700,
+    "sha256": "6da2e8ed9c275122cb20c76c1075f65e4a51a9b71d82c9d73be042ea8b9fa62a"
+  },
+  "street-market": {
+    "source": "https://grab3d.com/models/buildings/convenience-store/",
+    "license": "CC0",
+    "bytes": 1070672,
+    "sha256": "785e0db18a6f24ebaa15b5151ca961664127adbd6c8398909b1159403b668e53"
+  },
+  "street-corner": {
+    "source": "https://grab3d.com/models/buildings/corner-shop/",
+    "license": "CC0",
+    "bytes": 1463096,
+    "sha256": "248b3ee18e666a22a2bd380c81a5f128d845ac2302c73aacfc184c8b0ab3ea16"
+  },
+  "street-house": {
+    "source": "https://grab3d.com/models/buildings/townhouse/",
+    "license": "CC0",
+    "bytes": 2950476,
+    "sha256": "4f03179725d171a29936d78d5339ab84508103460e32ff060cfbc509a91b39ac"
+  },
+  "utility-pole": {
+    "source": "https://grab3d.com/models/city/utility-pole/",
+    "license": "CC0",
+    "bytes": 2596956,
+    "sha256": "7ef72651bd248692db760104c151867ba38261266c05f0cfb1eb375a4a43547f"
+  },
+  "street-light": {
+    "source": "https://grab3d.com/models/city/street-light/",
+    "license": "CC0",
+    "bytes": 702900,
+    "sha256": "68cc8b7e67065bc365724c4535ad6a7eb6a2a3d911ef279978a8adda5b82f0ef"
   }
 }

@@ -1,0 +1,74 @@
+{
+  "asphalt": {
+    "source": "https://polyhaven.com/a/asphalt_01",
+    "license": "CC0",
+    "files": {
+      "asphalt-diff.jpg": {
+        "bytes": 739513,
+        "sha256": "99b6f6bdfbd09279f3f550ac9593336df541aa2319537566eeb3e737d8512010"
+      },
+      "asphalt-nor_gl.jpg": {
+        "bytes": 1237059,
+        "sha256": "b745fd20cfb775ae907786ff0ffe200cedf73f3a6ef4e60c637b85b08e0a4f9a"
+      },
+      "asphalt-rough.jpg": {
+        "bytes": 344964,
+        "sha256": "147891957807bb03cc565c9daa8a16a4af7713449a0f475c638f78f833ad0646"
+      }
+    }
+  },
+  "pavement": {
+    "source": "https://polyhaven.com/a/concrete_pavement",
+    "license": "CC0",
+    "files": {
+      "pavement-diff.jpg": {
+        "bytes": 926197,
+        "sha256": "70d3ff969a7421c7ae057b5d16386d11f5e59c6740db643352e1039413f419c4"
+      },
+      "pavement-nor_gl.jpg": {
+        "bytes": 1184345,
+        "sha256": "a5009e409ff0f7b2d19e1316fe5e2b2b4f28e4a6b79990a664be69d4e8a0e690"
+      },
+      "pavement-rough.jpg": {
+        "bytes": 475799,
+        "sha256": "99f81099af07b009134b6a81bf0f95ab16da09c57156cc2ed534975664a68533"
+      }
+    }
+  },
+  "terracotta": {
+    "source": "https://polyhaven.com/a/terracotta_floor_tiles",
+    "license": "CC0",
+    "files": {
+      "terracotta-diff.jpg": {
+        "bytes": 649304,
+        "sha256": "966ff423065e4a4ce9490864fba61fdb491985d4a2c60eb2b85181c7e7edcd5d"
+      },
+      "terracotta-nor_gl.jpg": {
+        "bytes": 593169,
+        "sha256": "7d9a6935951f3b2c1f6ae372dd512969dd5c7c27efbbfe6941ed3ec1b7da9758"
+      },
+      "terracotta-rough.jpg": {
+        "bytes": 626503,
+        "sha256": "df263e7205e36a6249db10e85f4d55b93b3f6793871fc79d2d10531433de109e"
+      }
+    }
+  },
+  "plaster": {
+    "source": "https://polyhaven.com/a/painted_plaster_wall",
+    "license": "CC0",
+    "files": {
+      "plaster-diff.jpg": {
+        "bytes": 686726,
+        "sha256": "440310f05af089f2c93353167573403cbc3f805948203237b5d26431eeb9e19c"
+      },
+      "plaster-nor_gl.jpg": {
+        "bytes": 900461,
+        "sha256": "8eb01647d126eb5341e2c325821ad48c8ca11349dbef53447c95422c5d91cc9d"
+      },
+      "plaster-rough.jpg": {
+        "bytes": 354762,
+        "sha256": "e0564c297b22ab1cf4ef02a82157b84ce3b92eb4fd49d9c64b7256a8b300af82"
+      }
+    }
+  }
+}
