@@ -107,6 +107,6 @@ test('special draw four launches a real WebGL effect after color choice',async({
   await page.getByRole('button',{name:'Escolher Vermelho'}).click();
   await expect(canvas).toHaveAttribute('data-special-effect','draw4',{timeout:15000});
   await page.waitForTimeout(250);
-  await page.screenshot({type:'jpeg',quality:40,path:'test-results/3d-special.jpg'});
+  const special=await page.screenshot({type:'jpeg',quality:40,path:'test-results/3d-special.jpg'});console.log('UNOP2P_SPECIAL_JPEG:'+special.toString('base64'));
   expect(errors).toEqual([]);
 });

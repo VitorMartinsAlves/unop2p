@@ -28,7 +28,16 @@ export function loadBarProps(scene:T.Scene,onReady:()=>void,onFailure:()=>void){
     const scale=new T.Vector3(p.size[0]/Math.max(size.x,.001),p.size[1]/Math.max(size.y,.001),p.size[2]/Math.max(size.z,.001));
     if(p.stretch)normalized.scale.copy(scale);else normalized.scale.setScalar(Math.min(scale.x,scale.y,scale.z));
     normalized.position.set(p.x,p.y,p.z);normalized.rotation.y=p.yaw??0;normalized.name=name;
-    obj.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=name!=='glass'&&name!=='bottles'&&name!=='plant';o.receiveShadow=true;}});group.add(normalized);
+    obj.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=name!=='glass'&&name!=='bottles'&&name!=='plant';o.receiveShadow=true;
+      // Preserve scanned base color and bump detail, but avoid mirror-like varnish and chrome-looking plastic.
+      if(name==='table'||name==='chair'){
+        const finish=(material:T.Material)=>{if(!(material instanceof T.MeshStandardMaterial))return material;
+          const m=material.clone();m.roughnessMap=null;m.metalnessMap=null;m.metalness=0;m.roughness=name==='table'?.72:.58;m.envMapIntensity=.72;
+          if(name==='chair')m.color.multiply(new T.Color('#e2c16e'));
+          materials.add(m);return m;};
+        o.material=Array.isArray(o.material)?o.material.map(finish):finish(o.material);
+      }
+    }});group.add(normalized);
     return normalized;
   }
   const base=import.meta.env.BASE_URL+'assets/models/props/';

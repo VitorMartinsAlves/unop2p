@@ -195,8 +195,7 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   }
   // Pendant lamps cast warm light, with visible emissive bulbs.
   for(const x of [-3.65,3.65]){
-    box(scene,x,2.2,-3.05,.12,4.2,.12,metal);
-    box(scene,x,4.2,-3.05,.72,.09,.12,metal);
+    box(scene,x,4.65,-3.05,.055,1.03,.055,metal,false);
     const shade=cyl(scene,x,4.04,-3.05,.22,.51,.22,brass,28);shade.castShadow=false;
     const bulb=new T.Mesh(new T.SphereGeometry(.18,16,12),lamps);bulb.position.set(x,3.91,-3.05);scene.add(bulb);
     const light=new T.SpotLight('#ffc374',34,12,Math.PI*.32,.6,2);light.position.set(x,4.08,-3.05);light.target.position.set(x*.25,0,-1.9);scene.add(light,light.target);
