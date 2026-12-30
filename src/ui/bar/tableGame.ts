@@ -31,7 +31,7 @@ function texture(card?:Card){
   else{c.font='800 32px system-ui';c.fillStyle='#c3f0bb';c.fillText('UNOP2P',192,440);}
   const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
 }
-type Rig={root:T.Group;model:T.Group;bone:(s:string)=>T.Bone|undefined;mixer:T.AnimationMixer;headMesh:T.Mesh[];local:boolean;side:number;reaction:number;headBase:T.Quaternion};
+type Rig={root:T.Group;model:T.Group;bone:(s:string)=>T.Bone|undefined;mixer:T.AnimationMixer;headMesh:T.Mesh[];localHide:T.Mesh[];local:boolean;side:number;reaction:number;headBase:T.Quaternion};
 type Pose={p:T.Vector3;q:T.Quaternion;s:number};
 type Flight={mesh:T.Group;from:Pose;to:Pose;age:number;duration:number;landing:T.Group|null};
 function disposeModel(root:T.Object3D){
@@ -65,7 +65,7 @@ function solveArm(rig:Rig,side:'L'|'R',target:T.Vector3){
 }
 function poseRig(rig:Rig,local:boolean){
   rig.local=local;rig.side=local?-1:1;rig.root.position.set(0,-.34,local?SEAT_Z:-SEAT_Z);rig.root.rotation.y=local?Math.PI:0;
-  rig.headMesh.forEach(m=>m.visible=!local);
+  rig.headMesh.forEach(m=>m.visible=!local);rig.localHide.forEach(m=>m.visible=!local);
   const body=rig.bone('Body');if(body)body.quaternion.identity();
   rig.root.updateMatrixWorld(true);
   for(const side of ['L','R'] as const){
@@ -74,7 +74,7 @@ function poseRig(rig:Rig,local:boolean){
       const start=upper.getWorldPosition(v()),x=(side==='L'?1:-1)*rig.side;
       aim(upper,start.clone().add(v(x*.12,-.08,rig.side*.65)));
       const knee=lower.getWorldPosition(v());aim(lower,knee.clone().add(v(0,-1,rig.side*.08)));
-      const toe=lower.children.find(o=>o instanceof T.Bone);
+      const toe=lower.children[0];
       if(toe)setWorldPosition(foot,toe.getWorldPosition(v()));
     }
   }
@@ -82,12 +82,12 @@ function poseRig(rig:Rig,local:boolean){
 async function loadRig(url:string){
   const gltf=await new GLTFLoader().loadAsync(url),model=gltf.scene,root=new T.Group();
   root.add(model);root.scale.setScalar(1.52);
-  const bones=new Map<string,T.Bone>(),headMesh:T.Mesh[]=[];
+  const bones=new Map<string,T.Bone>(),headMesh:T.Mesh[]=[],localHide:T.Mesh[]=[];
   const normalized=(name:string)=>name.replace(/[^a-z0-9]/gi,'').toLowerCase();
   model.traverse(o=>{
     if(o instanceof T.Bone)bones.set(normalized(o.name),o);
     if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
-      if(/head/i.test(o.name)||/head/i.test(o.parent?.name||''))headMesh.push(o);
+      const part=o.name+' '+(o.parent?.name||'');if(/head/i.test(part))headMesh.push(o);const mats=Array.isArray(o.material)?o.material:[o.material];if(!/body/i.test(part)||!mats.some(m=>/^skin$/i.test(m.name)))localHide.push(o);
       for(const m of Array.isArray(o.material)?o.material:[o.material]){
         if(m instanceof T.MeshStandardMaterial){m.roughness=.8;m.metalness=0;}
       }
@@ -103,7 +103,7 @@ async function loadRig(url:string){
   }
   const mixer=new T.AnimationMixer(model);
   if(tracks.length)mixer.clipAction(new T.AnimationClip('Seated breathing',4,tracks)).play();
-  const rig:Rig={root,model,bone,mixer,headMesh,local:false,side:1,reaction:0,headBase:head?.quaternion.clone()??new T.Quaternion()};
+  const rig:Rig={root,model,bone,mixer,headMesh,localHide,local:false,side:1,reaction:0,headBase:head?.quaternion.clone()??new T.Quaternion()};
   poseRig(rig,false);return rig;
 }
 export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canvas:HTMLCanvasElement,opts:{reduced:boolean;onModels:()=>void;onFailure:()=>void;onInvalidate:()=>void;actions:()=>SpatialActions}){
@@ -154,9 +154,9 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
   function visibleCards(s:SpatialState){return s.blocked?[]:s.hand.slice(s.page*s.pageSize,(s.page+1)*s.pageSize);}
   function fanPose(index:number,total:number,highlight=false):Pose{
     const t=total<=1?0:(index/(total-1)-.5)*2;
-    const scale=clamp(camera.aspect*.95,.67,1.05),span=Math.min(1.05,camera.aspect*.82);
-    const p=v(t*span/2,1.82+.105*(1-t*t)+(highlight?.085:0),2.00+index*.009+(highlight?.035:0));
-    return {p,q:new T.Quaternion().setFromEuler(new T.Euler(-.34,0,-t*.31)),s:scale};
+    const scale=clamp(camera.aspect*.80,.54,.74),span=Math.min(.91,camera.aspect*.70);
+    const p=v(t*span/2,1.58+.090*(1-t*t)+(highlight?.08:0),2.02+index*.007+(highlight?.025:0));
+    return {p,q:new T.Quaternion().setFromEuler(new T.Euler(-.46,0,-t*.28)),s:scale};
   }
   function sync(s:SpatialState|null){
     snapshot=s;group.visible=!!s;
@@ -177,7 +177,7 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
       for(let i=flights.length-1;i>=0;i--)if(flights[i].landing===discardCard){air.remove(flights[i].mesh);flights.splice(i,1);}
       const oldVisible=previous?visibleCards(previous):[];
       const oldIndex=oldVisible.findIndex(x=>x.card.id===s.discard.id);
-      const origin=fromLocal?fanPose(Math.max(0,oldIndex),Math.max(1,oldVisible.length)):({p:v(.04,1.91,-1.93),q:new T.Quaternion().setFromEuler(new T.Euler(.18,Math.PI,0)),s:.88});
+      const origin=fromLocal?fanPose(Math.max(0,oldIndex),Math.max(1,oldVisible.length)):({p:v(.04,1.72,-1.93),q:new T.Quaternion().setFromEuler(new T.Euler(.18,Math.PI,0)),s:.88});
       flight(s.discard,origin,destination,discardCard);
       if(!fromLocal){const opponent=rigs.find(r=>!r.local);if(opponent)opponent.reaction=1;}
     }
@@ -189,12 +189,12 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
       mesh.userData.legal=legal;mesh.visible=!flights.some(f=>f.landing===mesh);apply(mesh,fanPose(i,wanted.length,card.id===s.selected));
     }
     if(!switched&&previous&&s.opponent&&previous.opponent&&s.opponent.count>previous.opponent.count&&!s.blocked){
-      const to={p:v(0,1.94,-1.93),q:new T.Quaternion().setFromEuler(new T.Euler(.15,0,0)),s:.84};flight(undefined,tablePose(-.48,.16),to,null);const other=rigs.find(r=>!r.local);if(other)other.reaction=.85;
+      const to={p:v(0,1.72,-1.93),q:new T.Quaternion().setFromEuler(new T.Euler(.15,0,0)),s:.84};flight(undefined,tablePose(-.48,.16),to,null);const other=rigs.find(r=>!r.local);if(other)other.reaction=.85;
     }
     if(!switched&&previous?.lastAction!==s.lastAction&&/UNO|venceu|\+4|\+2/.test(s.lastAction)){const other=rigs.find(r=>!r.local);if(other)other.reaction=1;}
     const deckN=Math.min(9,Math.max(1,Math.ceil(s.deckCount/12)));deckCards.forEach((m,i)=>m.visible=i<deckN&&s.deckCount>0);
     const opponentCount=Math.min(8,s.opponent?.count||0);
-    opponentCards.forEach((m,i)=>{m.visible=i<opponentCount;const t=opponentCount<=1?0:(i/(opponentCount-1)-.5)*2;m.position.set(t*.40,1.96+.08*(1-t*t),-1.93+i*.007);m.scale.setScalar(.76);m.rotation.set(.18,0,-t*.4);});
+    opponentCards.forEach((m,i)=>{m.visible=i<opponentCount;const t=opponentCount<=1?0:(i/(opponentCount-1)-.5)*2;m.position.set(t*.28,1.72+.045*(1-t*t),-1.95+i*.006);m.scale.setScalar(.57);m.rotation.set(.18,0,-t*.4);});
     last=s;
     opts.onInvalidate();
   }
@@ -221,14 +221,14 @@ export function createSpatialTable(scene:T.Scene,camera:T.PerspectiveCamera,canv
       if(!opts.reduced)rig.mixer.update(dt);
       rig.reaction=Math.max(0,rig.reaction-dt*1.7);
       const n=opts.reduced?0:Math.sin(time*2.1)*.012;
-      const left=rig.local?v(-.26,1.75+n,2.02):v(.24,1.81+n,-1.96);
-      const right=rig.local?v(.26,1.75+n,2.04):v(-.24,1.81+rig.reaction*.14,-1.96+rig.reaction*.26);
+      const left=rig.local?v(-.23,1.46+n,2.09):v(.20,1.58+n,-1.96);
+      const right=rig.local?v(.23,1.46+n,2.09):v(-.20,1.58+rig.reaction*.14,-1.96+rig.reaction*.26);
       rig.root.updateMatrixWorld(true);solveArm(rig,'L',left);solveArm(rig,'R',right);
     }
     const app=canvas.closest<HTMLElement>('.app');if(app){
-      const head=rigs.find(r=>!r.local)?.bone('Head')?.getWorldPosition(v())??v(0,2.42,-SEAT_Z);head.y+=.46;
-      const p=project(head),d=project(v(-.48,TABLE_Y+.12,.16));app.style.setProperty('--opponent-x',clamp(p.x,12,88)+'%');app.style.setProperty('--opponent-y',clamp(p.y,13,39)+'%');canvas.dataset.deckX=String(d.x);canvas.dataset.deckY=String(d.y);
-      let playable=-1;for(let i=visible.length-1;i>=0;i--)if(visible[i].legal){playable=i;break;}if(playable>=0){const mesh=handCards.get(visible[playable].card.id);if(mesh){const p=project(mesh.position.clone().add(v(0,.16,0)));canvas.dataset.cardX=String(p.x);canvas.dataset.cardY=String(p.y);canvas.dataset.cardId=visible[playable].card.id;}}else{delete canvas.dataset.cardId;}
+      const head=rigs.find(r=>!r.local)?.bone('Head')?.getWorldPosition(v())??v(0,2.42,-SEAT_Z);head.y+=.72;
+      const p=project(head),d=project(v(-.48,TABLE_Y+.12,.16));app.style.setProperty('--opponent-x',clamp(p.x,12,88)+'%');app.style.setProperty('--opponent-y',clamp(p.y,10,26)+'%');canvas.dataset.deckX=String(d.x);canvas.dataset.deckY=String(d.y);
+      let playable=-1;for(let i=visible.length-1;i>=0;i--)if(visible[i].legal){playable=i;break;}if(playable>=0){const mesh=handCards.get(visible[playable].card.id);if(mesh){const p=project(mesh.position.clone().add(v(0,.10,0)));canvas.dataset.cardX=String(p.x);canvas.dataset.cardY=String(p.y);canvas.dataset.cardId=visible[playable].card.id;}}else{delete canvas.dataset.cardId;}
     }
   }
   return {sync,tick,dispose(){dead=true;clearFlights();canvas.removeEventListener('pointermove',pointerMove);canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointerleave',pointerLeave);for(const r of rigs){r.mixer.stopAllAction();disposeModel(r.model);}group.removeFromParent();edgeMat.dispose();edges.dispose();face.dispose();texCache.forEach(t=>t.dispose());matCache.forEach(m=>m.dispose());}};

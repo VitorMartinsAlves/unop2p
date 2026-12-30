@@ -96,7 +96,7 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   const high=options.quality==='high'||options.quality==='ultra';const ultra=options.quality==='ultra',medium=options.quality==='medium';
   const renderer=new T.WebGLRenderer({alpha:false,antialias:false,powerPreference:'low-power'});
   renderer.debug.onShaderError=()=>{throw new Error('WebGL shader compilation failed');};
-  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+  renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.91;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   renderer.domElement.setAttribute('aria-hidden','true');renderer.domElement.className='bar-scene-canvas';
@@ -105,7 +105,7 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   const rng=seeded(42);
   const pmrem=new T.PMREMGenerator(renderer);
   const environment=new RoomEnvironment();
-  const envTarget=pmrem.fromScene(environment,.045);scene.environment=envTarget.texture;scene.environmentIntensity=.69;
+  const envTarget=pmrem.fromScene(environment,.045);scene.environment=envTarget.texture;scene.environmentIntensity=.48;
   environment.dispose();pmrem.dispose();
   const sky=new Sky();sky.scale.setScalar(100);
   const skyU=sky.material.uniforms;skyU.turbidity.value=8;skyU.rayleigh.value=1.45;skyU.mieCoefficient.value=.007;skyU.mieDirectionalG.value=.85;skyU.sunPosition.value.set(-.69,.085,-.73).normalize();
@@ -126,10 +126,10 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   const lamps=new T.MeshStandardMaterial({color:'#ffe2aa',emissive:'#ffae53',emissiveIntensity:2.9,roughness:.36});
   const accentMat=new T.MeshStandardMaterial({color:options.hue,emissive:options.hue,emissiveIntensity:1.5,roughness:.5});
   const emissiveTarget=new T.Color(options.hue);
-  const hemisphere=new T.HemisphereLight('#cdd9e6','#463021',1.4);scene.add(hemisphere);
-  const sun=new T.DirectionalLight('#ffc78e',2.05);sun.position.set(-11,8,4);
+  const hemisphere=new T.HemisphereLight('#ffddae','#694022',.76);scene.add(hemisphere);
+  const sun=new T.DirectionalLight('#ffb873',2.45);sun.position.set(-11,8,4);
   sun.castShadow=true;sun.shadow.mapSize.set(high?1536:768,high?1536:768);sun.shadow.camera.left=-10;sun.shadow.camera.right=10;sun.shadow.camera.top=10;sun.shadow.camera.bottom=-10;sun.shadow.camera.near=.5;sun.shadow.camera.far=35;sun.shadow.bias=-.00035;sun.shadow.normalBias=.025;scene.add(sun);
-  const fill=new T.DirectionalLight('#ffd5a4',.55);fill.position.set(6,5,-7);scene.add(fill);
+  const fill=new T.DirectionalLight('#ffd5a4',.42);fill.position.set(6,5,-7);scene.add(fill);
   const box=(parent:T.Object3D,x:number,y:number,z:number,w:number,h:number,d:number,m:T.Material,shadow=true)=>{
     const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);mesh.castShadow=shadow;mesh.receiveShadow=true;parent.add(mesh);return mesh;
   };
