@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ArrowLeft,Check,ChevronRight,Copy,Globe2,HelpCircle,Home,Link2,MonitorSmartphone,RotateCcw,Settings2,ShieldCheck,Users,Volume2,VolumeX,Wifi,WifiOff} from 'lucide-react';
+import {ArrowLeft,Check,ChevronRight,Copy,Globe2,HelpCircle,Home,Link2,MonitorSmartphone,RotateCcw,Settings2,ShieldCheck,Users,Volume2,VolumeX,Wifi} from 'lucide-react';
 import Card from './ui/Card';
 import {COLORS,DEFAULT_SETTINGS,legalPlay,newGame,step,view} from './game/engine';
 import {botStep} from './game/bot';
