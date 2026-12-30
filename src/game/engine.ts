@@ -6,7 +6,7 @@ const make=(color:Color|null,value:Value):Card=>({id:String(++seq),color,value})
 export function buildDeck():Card[]{const d:Card[]=[];for(const color of COLORS){d.push(make(color,0));for(let n=1;n<=9;n++)for(let i=0;i<2;i++)d.push(make(color,n));for(const action of ['skip','reverse','draw2'] as const)for(let i=0;i<2;i++)d.push(make(color,action));}for(let i=0;i<4;i++){d.push(make(null,'wild'));d.push(make(null,'draw4'));}return d;}
 export function shuffled<T>(input:T[],rng:()=>number=Math.random):T[]{const d=[...input];for(let i=d.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[d[i],d[j]]=[d[j],d[i]];}return d;}
 const same=(a:Card,b:Card)=>a.value===b.value;
-export function legalPlay(g:Game,c:Card,player:Player):boolean{if(g.phase!=='playing')return false;if(g.pendingDraw>0)return g.settings.stacking&&c.value==='draw2'&&g.discard.at(-1)?.value==='draw2';if(c.color===null)return true;return c.color===g.activeColor||same(c,g.discard[g.discard.length-1]);}
+export function legalPlay(g:Game,c:Card,_player:Player):boolean{if(g.phase!=='playing')return false;if(g.pendingDraw>0)return g.settings.stacking&&c.value==='draw2'&&g.discard.at(-1)?.value==='draw2';if(c.color===null)return true;return c.color===g.activeColor||same(c,g.discard[g.discard.length-1]);}
 function next(g:Game,steps=1){g.turn=(g.turn+g.players.length+g.direction*steps+g.players.length*steps)%g.players.length;}
 function refill(g:Game){if(g.deck.length||g.discard.length<2)return;const top=g.discard.pop()!;g.deck=shuffled(g.discard);g.discard=[top];}
 function take(g:Game,player:Player,count:number){for(let i=0;i<count;i++){refill(g);const card=g.deck.pop();if(!card)break;player.hand.push(card);}}
