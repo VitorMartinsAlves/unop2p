@@ -22,65 +22,18 @@
 /* Keep heading phrases and panel navigation visually separate. */
 .hero-copy h1 em{display:block}.panel>.back-link{display:flex;width:max-content;margin-bottom:7px}
 
-/* The 3D stage is deliberately non-interactive: real game controls stay in the DOM. */
-.app{isolation:isolate}
-.bar-scene{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;opacity:0;transition:opacity .5s ease}
-.bar-scene[data-scene-status="ready"]{opacity:1}
-.bar-scene-mount,.bar-scene-canvas{width:100%;height:100%;display:block}
-.bar-scene--home{left:40%;top:80px;mask-image:linear-gradient(to right,transparent,#000 24%);bottom:0}
-.bar-scene--home::after,.bar-scene--game::after{content:"";position:absolute;inset:0;pointer-events:none}
-.bar-scene--home::after{background:linear-gradient(0deg,#101d1a92,transparent 30%,transparent 85%,#111d1b48)}
-.bar-scene--game::after{background:linear-gradient(180deg,#0b161bba 0%,#111b1b30 28%,#111b1b26 62%,#0c171bd9 100%),radial-gradient(ellipse at 50% 43%,#121b1b07,#0b151b74 95%)}
-.app:has(.bar-scene--home[data-scene-status="ready"]) .floating-card,.app:has(.bar-scene--home[data-scene-status="ready"]) .hero-ring,.app:has(.bar-scene--home[data-scene-status="ready"]) .hero-orb,.app:has(.bar-scene--home[data-scene-status="ready"]) .hero-art::before{visibility:hidden}
-.app:has(.bar-scene--game[data-scene-status="ready"]) .board::before{background:radial-gradient(ellipse,#142a28a0 0%,#142a2848 58%,transparent 76%);border-color:#ffdd9a32;box-shadow:none}
-.app:has(.bar-scene--game[data-scene-status="ready"]) .pile-wrapper,.app:has(.bar-scene--game[data-scene-status="ready"]) .last-action{text-shadow:0 2px 6px #000,0 1px 2px #000}
-.scene-quality{background:#15282b;color:#e5f0eb;border:1px solid var(--line);border-radius:13px;min-height:44px;padding:0 9px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;max-width:120px;color-scheme:dark}
-.scene-quality:focus-visible{outline:2px solid #a9edaf;outline-offset:3px}
-@media(max-width:850px){.bar-scene--home{top:68px;left:0;bottom:auto;height:300px;mask-image:linear-gradient(to bottom,#000 64%,transparent)}}
-@media(max-width:480px){.bar-scene--home{top:60px;height:250px}.top-actions{gap:5px}.scene-quality{max-width:78px;padding:0 4px;font-size:11px}.top-actions .icon-button{width:40px}}
-@media(prefers-reduced-motion:reduce){.bar-scene{transition:none}}
-
-/* Immersive mode: the scene is the board, with a sparse readable HUD.
-   DOM controls stay keyboard accessible and are revealed on focus. */
-.spatial-controls{display:none}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]){height:100dvh;min-height:100dvh;overflow:hidden;background:#211b13}
-.immersive-game .bar-scene--game[data-scene-status="ready"]{z-index:0;pointer-events:auto;touch-action:manipulation}
-.immersive-game .bar-scene--game::after{background:linear-gradient(180deg,#21170b82 0%,transparent 17%,transparent 83%,#21170bab 100%)}
-.immersive-game .bar-scene-canvas{touch-action:manipulation}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .topbar{position:absolute;inset:0 0 auto;z-index:4;height:58px;background:linear-gradient(#211b15a8,transparent);border:0;padding-inline:clamp(12px,3vw,38px);pointer-events:none}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .topbar button,.immersive-game:has(.bar-scene[data-scene-status="ready"]) .topbar select{pointer-events:auto}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .brand-sub{display:none}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .play-layout{height:100dvh;min-height:0;max-width:none;display:block;padding:0;position:relative;z-index:2;pointer-events:none}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .play-layout button,.immersive-game:has(.bar-scene[data-scene-status="ready"]) .modal-backdrop{pointer-events:auto}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .play-status{position:absolute;top:62px;left:clamp(10px,3vw,38px);right:clamp(10px,3vw,38px);color:#fff6e4;text-shadow:0 2px 6px #000;justify-content:space-between}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .round-tag{background:#f8ead2;color:#2a2117;border:1px solid #423629;border-radius:8px;text-shadow:none;box-shadow:0 2px 0 #382819}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .opponent-row{position:absolute;left:var(--opponent-x,50%);top:var(--opponent-y,20%);transform:translate(-50%,-50%);min-height:0;padding:0}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .opponent{background:#211c16e6;border-color:#e9cb91;color:#ffefd5;border-radius:9px;padding:5px 13px;gap:0;text-align:center}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .opponent.active-turn{background:#b77520;color:white;border-color:#ffdd85}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .opponent span{color:#fff1d5;font-size:11px}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .opponent-avatar,.immersive-game:has(.bar-scene[data-scene-status="ready"]) .opponent-cards,.immersive-game:has(.bar-scene[data-scene-status="ready"]) .your-badge .avatar,.immersive-game:has(.bar-scene[data-scene-status="ready"]) .motion-layer{display:none}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .board{position:absolute;left:clamp(10px,3vw,38px);top:104px;min-height:0;padding:0;align-items:flex-start;max-width:min(240px,38vw);gap:7px;z-index:3}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .board::before{display:none}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .turn-banner{margin:0;background:#241d15e8;border-color:#e5cfa4;color:#fff3dc;font-size:13px;padding:7px 12px;white-space:nowrap}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .turn-banner.is-mine{background:#eedead;color:#302519;border-color:#6d5432}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .current-color{margin:0;background:#241d15e8;border-color:#c0a477;color:#fff2d9;font-size:11px}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .last-action{font-size:12px;line-height:1.35;color:white;margin:0;max-width:28vw;text-align:left;text-shadow:0 2px 4px #000,0 1px 2px #000}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .hand-area{position:absolute;bottom:0;left:0;right:0;min-width:0;padding:10px clamp(12px,3vw,38px) max(9px,env(safe-area-inset-bottom));background:none;border:0;box-shadow:none;align-items:stretch;z-index:3}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .hand-toolbar{width:100%}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .hand-hint{color:#fff4dc;text-shadow:0 2px 6px #000;font-size:11px;margin-top:3px}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .your-badge{padding:5px 8px;background:#211b13bb;border-radius:7px;color:#fff5df}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .your-badge span{color:#fff5df}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .spatial-controls{display:flex;gap:8px;align-items:center;justify-content:center;position:absolute;left:50%;bottom:70px;left:auto;right:clamp(10px,3vw,38px);transform:none;white-space:nowrap}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .spatial-buy{background:#f8ebd5;color:#372718;border-color:#53412a;min-height:36px;padding:6px 13px;font-size:12px;box-shadow:0 2px #634928}
-.spatial-pages{display:flex;align-items:center;gap:4px;background:#241e15da;border-radius:9px;padding:2px 5px;color:#fff3de;font-size:12px}
-.spatial-pages button{min-width:36px;min-height:32px;border-radius:6px;background:#e9d7b7;color:#271d15;font-size:20px;border:0;font-weight:800}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) :is(.board-cards,.hand-cards){position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) :is(.board-cards,.hand-cards):focus-within{clip-path:none;width:max-content;max-width:90vw;height:auto;min-height:0;padding:10px;overflow-x:auto;position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#263630;z-index:8;border-radius:12px;pointer-events:auto}
-@media(max-width:640px){.immersive-game:has(.bar-scene[data-scene-status="ready"]) .topbar{height:55px;padding-inline:9px}.immersive-game:has(.bar-scene[data-scene-status="ready"]) .play-status{top:59px}.immersive-game:has(.bar-scene[data-scene-status="ready"]) .board{top:91px;max-width:43vw}.immersive-game:has(.bar-scene[data-scene-status="ready"]) .turn-banner{font-size:11px;padding:5px 8px}.immersive-game:has(.bar-scene[data-scene-status="ready"]) .last-action{max-width:38vw;font-size:10px}.immersive-game:has(.bar-scene[data-scene-status="ready"])  .spatial-controls{bottom:66px;right:7px}.immersive-game:has(.bar-scene[data-scene-status="ready"]) .hand-hint{font-size:10px}}
-
 .audio-settings{position:absolute;right:clamp(12px,4vw,64px);top:calc(100% + 8px);background:#172b2c;color:#f8f1de;padding:14px 17px;width:min(248px,calc(100vw - 24px));border:1px solid #a4b8a1;border-radius:13px;box-shadow:0 12px 40px #0006;z-index:12;pointer-events:auto;display:grid;gap:9px}
 .audio-settings label{display:grid;gap:3px;font-size:12px}.audio-settings input{width:100%;accent-color:#e6c56d}.audio-settings button{min-height:34px;font-size:12px}
-@media(max-width:480px){.top-actions{gap:4px}.top-actions .icon-button{width:34px;height:40px}.scene-quality{max-width:70px}.brand{font-size:17px;gap:5px}.brand-mark{width:29px;height:29px}}
+@media(max-width:480px){.top-actions{gap:4px}.top-actions .icon-button{width:34px;height:40px}.brand{font-size:17px;gap:5px}.brand-mark{width:29px;height:29px}}
 
-.immersive-game:has(.bar-scene[data-scene-status="ready"]) .hand-hint{position:absolute;bottom:67px;left:clamp(10px,3vw,38px);max-width:150px;text-align:left;line-height:1.3;background:#211b137d;padding:4px 6px;border-radius:5px}
-@media(max-width:640px){.immersive-game:has(.bar-scene[data-scene-status="ready"]) .hand-hint{max-width:100px;font-size:10px;bottom:65px}.topbar{padding-inline:9px}.brand{white-space:nowrap}}
+@media(max-width:640px){.topbar{padding-inline:9px}.brand{white-space:nowrap}}
+.public-rooms{width:min(560px,calc(100% - 32px));margin:24px auto 0;padding:20px;border:1px solid var(--line);border-radius:18px;background:#172b2c}
+.public-rooms h3{margin:0 0 6px}.public-rooms p{font-size:14px}
+.public-room{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.public-room div{display:grid;gap:4px}.public-room span{font-size:12px;color:#adc0b9}
+.public-toggle{display:flex;align-items:center;gap:10px;margin:14px 0}
+.restart-vote{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 16px;background:#254b45;border:1px solid #75b5a3;border-radius:14px}
+.restart-vote div{display:grid;gap:3px}.restart-vote span{font-size:13px;color:#d5e8de}
+.play-layout:has(.restart-vote){grid-template-rows:auto auto auto minmax(210px,1fr) auto}
+.opponent-row{flex-wrap:wrap;padding-block:8px}
+@media(max-width:640px){.restart-vote{flex-wrap:wrap}.restart-vote button{width:100%}}

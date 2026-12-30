@@ -2,7 +2,8 @@
 import PeerJS, {type DataConnection, type PeerOptions} from 'peerjs';
 import type {Action,GameView} from '../game/types';
 
-export type Wire={kind:'action';id:number;action:Action}|{kind:'state';id:number;view:GameView}|{kind:'hello';id:number;name:string};
+export type RoomMember={name:string;playerId:string|null};
+export type Wire={kind:'action';id:number;action:Action}|{kind:'state';id:number;view:GameView}|{kind:'hello';id:number;name:string}|{kind:'roster';id:number;members:RoomMember[];viewer:string|null;votes:number;needed:number;voting:boolean}|{kind:'vote';id:number};
 export const ROOM_PATTERN=/^[a-f0-9]{20}$/;
 export function createRoomCode(){return Array.from(crypto.getRandomValues(new Uint8Array(10)),byte=>byte.toString(16).padStart(2,'0')).join('');}
 export function parseRoom(input:string):string|null{
@@ -39,18 +40,20 @@ async function connectionOptions():Promise<PeerOptions>{
 type Status='connecting'|'waiting'|'connected'|'disconnected'|'failed';
 export class Peer {
   private broker:PeerJS|null=null;
-  private connection:DataConnection|null=null;
+  private connections=new Map<string,DataConnection>();
+  private asHost=false;
   private stopped=false;
   private timer:number|undefined;
-  onMessage:(message:Wire)=>void=()=>{};
+  onMessage:(message:Wire,peerId:string)=>void=()=>{};
+  onLeave:(peerId:string)=>void=()=>{};
   onStatus:(status:Status,detail?:string)=>void=()=>{};
   get isRegistered(){return !!this.broker?.open&&!this.broker.destroyed;}
-  get isOpen(){return !!this.connection?.open;}
+  get isOpen(){return [...this.connections.values()].some(connection=>connection.open);}
   private clear(){if(this.timer!==undefined)window.clearTimeout(this.timer);this.timer=undefined;}
-  private deadline(message:string,keepRoom=false){this.clear();this.timer=window.setTimeout(()=>{if(!this.stopped&&!this.isOpen){if(keepRoom&&this.isRegistered){const conn=this.connection;this.connection=null;conn?.close();this.onStatus('waiting',message);}else{this.close();this.onStatus('failed',message);}}},25000);}
+  private deadline(message:string){this.clear();this.timer=window.setTimeout(()=>{if(!this.stopped&&!this.isOpen){this.close();this.onStatus('failed',message);}},25000);}
   async start(room:string,asHost:boolean){
     if(!ROOM_PATTERN.test(room))throw Error('Convite inválido.');
-    this.stopped=false;
+    this.stopped=false;this.asHost=asHost;
     this.onStatus('connecting');
     const options=await connectionOptions();if(this.stopped)return;
     const broker=asHost?new PeerJS('unop2p-'+room,options):new PeerJS(options);
@@ -62,7 +65,7 @@ export class Peer {
       if(asHost)this.onStatus('waiting');
       else{this.deadline('Não foi possível concluir a conexão direta. Confira se a sala ainda está aberta e tente novamente. Algumas redes exigem TURN.');this.bind(broker.connect('unop2p-'+room,{reliable:true,serialization:'json'}));}
     });
-    broker.on('connection',conn=>{if(this.stopped||!asHost||this.connection){conn.on('open',()=>conn.close());return;}this.bind(conn);this.deadline('O convidado não conseguiu conectar. O mesmo link continua disponível.',true);});
+    broker.on('connection',conn=>{if(this.stopped||!asHost||this.connections.size>=11||this.connections.has(conn.peer)){conn.on('open',()=>conn.close());return;}this.bind(conn);});
     broker.on('error',err=>{
       if(this.stopped||this.isOpen)return;
       const message=err.type==='peer-unavailable'?'Sala não encontrada. Peça ao anfitrião para abrir a sala.':err.type==='unavailable-id'?'Essa sala ainda está em uso. Aguarde um instante e tente novamente.':'Não foi possível estabelecer a conexão. Confira a internet e tente novamente.';
@@ -72,17 +75,17 @@ export class Peer {
     broker.on('close',()=>{if(!this.stopped){this.clear();this.onStatus('disconnected','A sala foi encerrada.');}});
   }
   private bind(conn:DataConnection){
-    this.connection=conn;
-    conn.on('open',()=>{if(this.stopped||this.connection!==conn)return;this.clear();this.onStatus('connected');});
+    this.connections.set(conn.peer,conn);
+    conn.on('open',()=>{if(this.stopped||this.connections.get(conn.peer)!==conn)return;this.clear();this.onStatus('connected');});
     conn.on('data',(data:unknown)=>{
-      if(this.stopped||this.connection!==conn||!data||typeof data!=='object')return;
+      if(this.stopped||this.connections.get(conn.peer)!==conn||!data||typeof data!=='object')return;
       const x=data as Wire;
       if(!Number.isSafeInteger(x.id)||x.id<=0)return;
-      if(x.kind==='hello'&&typeof x.name==='string'&&x.name.length<=24||x.kind==='action'&&x.action&&typeof x.action==='object'||x.kind==='state'&&x.view&&typeof x.view==='object')this.onMessage(x);
+      if(x.kind==='hello'&&typeof x.name==='string'&&x.name.length<=24||x.kind==='action'&&x.action&&typeof x.action==='object'||x.kind==='state'&&x.view&&typeof x.view==='object'||x.kind==='roster'&&Array.isArray(x.members)||x.kind==='vote')this.onMessage(x,conn.peer);
     });
-    const lost=()=>{if(this.stopped||this.connection!==conn)return;this.connection=null;this.clear();conn.close();this.onStatus('disconnected','Conexão perdida.');};
+    const lost=()=>{if(this.stopped||this.connections.get(conn.peer)!==conn)return;this.connections.delete(conn.peer);this.clear();conn.close();this.onLeave(conn.peer);if(!this.asHost)this.onStatus('disconnected','Conexão perdida.');};
     conn.on('close',lost);conn.on('error',lost);
   }
-  send(message:Wire){if(!this.connection?.open)throw Error('Conexão P2P indisponível.');this.connection.send(message);}
-  close(){this.stopped=true;this.clear();const conn=this.connection;this.connection=null;conn?.close();this.broker?.destroy();this.broker=null;}
+  send(message:Wire,target?:string){const connections=target?[this.connections.get(target)]:[...this.connections.values()];let sent=false;for(const conn of connections)if(conn?.open){conn.send(message);sent=true;}if(!sent)throw Error('Conexão P2P indisponível.');}
+  close(){this.stopped=true;this.clear();for(const conn of this.connections.values())conn.close();this.connections.clear();this.broker?.destroy();this.broker=null;}
 }

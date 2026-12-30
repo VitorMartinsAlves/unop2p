@@ -1,11 +1,13 @@
-undefined
-## Mesa imersiva em primeira pessoa
+# UNOP2P
 
-- Cartas com espessura e frente/verso texturizados, leque em espaço 3D, seleção por raycasting e trajetórias de compra/jogada pela diferença entre estados autorizados. Só as cartas próprias e a quantidade do oponente chegam ao renderizador.
-- Dois humanoides GLB com esqueleto e dedos por Quaternius (CC0). Poses de assento e IK analítica de braços, respiração com AnimationMixer e reações simples. Veja [créditos](public/assets/licenses/ASSETS.md).
-- HUD compacto, indicadores projetados no espaço, controles 2D acessíveis com foco do teclado e fallback integral caso WebGL ou modelos falhem. Modo automático, Ultra/Alto/Médio/Baixo/Off, pausa em aba oculta, redução de movimento, carregamento sob demanda e limites de resolução.
-- Novos azulejos instanciados, normal map procedural, MSAA em render target nos perfis altos, mobiliário e objetos. Os efeitos existentes de atmosfera, reflexo planar, raymarch volumétrico, PMREM, partículas e motion blur por câmera continuam ativos.
-- Limites: não há captura facial, rig facial para piscar, animações dedicadas de dedos para cada carta, SSAO ou lightmap dedicado. O pó e a iluminação volumétrica são aproximações e a posição da mão é controlada por IK. Não há medição de FPS em GPU física. A versão mantém 2 jogadores; não introduz backend.
+Jogo de cartas no navegador, com partidas para duas pessoas contra o bot ou no mesmo dispositivo, e para duas a quatro pessoas online por conexão P2P.
 
-- Perfil automático ajusta a resolução com base no intervalo de frames observado. Contornos das cartas válidas e sombras de contato aproximadas; blending de respiração e reação por AnimationMixer.
-- Áudio sintético original opcional: ruído suave de ambiente, cartas e feedback de eventos; controles de volume geral, ambiente e efeitos. Não contém gravações externas ou música.
+Salas públicas são anunciadas entre navegadores via Trystero e relays públicos; a disponibilidade depende desses serviços e da conectividade WebRTC. O anfitrião deve manter a sala aberta. Quem entrar durante uma rodada assiste sem acesso às mãos e, se houver vaga, os jogadores podem votar para reiniciar e incluí-lo. Em mesa cheia, espectadores aguardam a rodada seguinte.
+
+A mesa utiliza interface 2D com suporte a teclado, dispositivos móveis e preferência por movimento reduzido. O áudio sintético é opcional e possui controles de volume geral, ambiente e efeitos.
+
+## Desenvolvimento
+
+Instale as dependências com `npm install` e inicie o servidor com `npm run dev`. Para verificar o projeto, use `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` e `npm run test:e2e`.
+
+Consulte [as regras](docs/rules.md) e [o protocolo](docs/protocol.md) para mais detalhes.
