@@ -291,7 +291,7 @@ export function createBarScene(mount:HTMLElement,options:Options):BarSceneHandle
   const screenScene=new T.Scene(),screenCamera=new T.OrthographicCamera(-1,1,1,-1,0,1);
   const postMaterial=new T.ShaderMaterial({uniforms:{tScene:{value:target.texture},tDepth:{value:depth},invViewProjection:{value:new T.Matrix4()},prevViewProjection:{value:new T.Matrix4()},eyePosition:{value:new T.Vector3()},accent:{value:new T.Color(options.hue)},motionStrength:{value:0},time:{value:0},marchSteps:{value:high?28:12}},vertexShader:fullscreenVertex,fragmentShader:fullscreenFragment,depthTest:false,depthWrite:false});
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),postMaterial);quad.frustumCulled=false;screenScene.add(quad);
-  const prev=new T.Matrix4(),vp=new T.Matrix4();let first=true,dead=false,frame=0,lastTime=0,startTime=performance.now(),playing=options.playing,eventKey=options.eventKey,impulse=0;
+  const prev=new T.Matrix4(),vp=new T.Matrix4();const startTime=performance.now();let first=true,dead=false,frame=0,lastTime=0,playing=options.playing,eventKey=options.eventKey,impulse=0;
   const base=new T.Vector3(),focus=new T.Vector3(),targetCamera=new T.Vector3();
   const resize=()=>{
     const w=Math.max(1,mount.clientWidth),h=Math.max(1,mount.clientHeight);
