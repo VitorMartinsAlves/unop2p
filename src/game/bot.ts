@@ -1,0 +1,3 @@
+import {COLORS,legalPlay,step} from './engine';import type {Game,Color,Action} from './types';
+export function botAction(g:Game):Action{const p=g.players[g.turn];if(g.phase==='challenge')return {type:'challenge',challenge:false};const cards=p.hand.filter(c=>legalPlay(g,c,p));if(!cards.length)return {type:'draw'};const chosen=[...cards].sort((a,b)=>(typeof b.value==='number'?0:2)-(typeof a.value==='number'?0:2))[0];const count=(color:Color)=>p.hand.filter(c=>c.color===color).length;const color=[...COLORS].sort((a,b)=>count(b)-count(a))[0];return {type:'play',cardId:chosen.id,color:chosen.color===null?color:undefined,callUno:p.hand.length===2};}
+export function botStep(g:Game){return step(g,g.players[g.turn].id,botAction(g));}
