@@ -12,9 +12,30 @@ export function parseRoom(input:string):string|null{
 }
 export function roomLink(code:string){const url=new URL(location.pathname,location.origin);url.searchParams.set('room',code);return url.toString();}
 const localTest=import.meta.env.VITE_LOCAL_SIGNAL==='1'&&(location.hostname==='localhost'||location.hostname==='127.0.0.1');
-const options:PeerOptions=localTest?{host:'127.0.0.1',port:9000,path:'/',secure:false,config:{iceServers:[]}}:{
-  secure:true,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}
-};
+const stunServers:RTCIceServer[]=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+async function connectionOptions():Promise<PeerOptions>{
+  if(localTest)return {host:'127.0.0.1',port:9000,path:'/',secure:false,config:{iceServers:[]}};
+  const iceServers=[...stunServers];
+  const meteredApp=(import.meta.env.VITE_METERED_APP||'').trim();
+  const meteredKey=(import.meta.env.VITE_METERED_TURN_KEY||'').trim();
+  if(/^[a-z0-9-]+$/i.test(meteredApp)&&meteredKey){
+    const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),5000);
+    try{
+      const url=new URL('https://'+meteredApp+'.metered.live/api/v1/turn/credentials');
+      url.searchParams.set('apiKey',meteredKey);
+      const response=await fetch(url,{signal:controller.signal,cache:'no-store'});
+      if(response.ok){
+        const servers:unknown=await response.json();
+        if(Array.isArray(servers))for(const server of servers){
+          if(!server||typeof server!=='object')continue;
+          const urls=typeof server.urls==='string'?[server.urls]:Array.isArray(server.urls)?server.urls:[];
+          if(urls.length&&urls.every((url:unknown)=>typeof url==='string'&&/^(stun|stuns|turn|turns):/i.test(url)))iceServers.push({urls,username:typeof server.username==='string'?server.username:undefined,credential:typeof server.credential==='string'?server.credential:undefined});
+        }
+      }
+    }catch{/* Fall back to STUN if the optional service is unavailable. */}finally{window.clearTimeout(timeout);}
+  }
+  return {secure:true,config:{iceServers}};
+}
 type Status='connecting'|'waiting'|'connected'|'disconnected'|'failed';
 export class Peer {
   private broker:PeerJS|null=null;
@@ -26,11 +47,12 @@ export class Peer {
   get isRegistered(){return !!this.broker?.open&&!this.broker.destroyed;}
   get isOpen(){return !!this.connection?.open;}
   private clear(){if(this.timer!==undefined)window.clearTimeout(this.timer);this.timer=undefined;}
-  private deadline(message:string){this.clear();this.timer=window.setTimeout(()=>{if(!this.stopped&&!this.isOpen){this.close();this.onStatus('failed',message);}},25000);}
-  start(room:string,asHost:boolean){
+  private deadline(message:string,keepRoom=false){this.clear();this.timer=window.setTimeout(()=>{if(!this.stopped&&!this.isOpen){if(keepRoom&&this.isRegistered){const conn=this.connection;this.connection=null;conn?.close();this.onStatus('waiting',message);}else{this.close();this.onStatus('failed',message);}}},25000);}
+  async start(room:string,asHost:boolean){
     if(!ROOM_PATTERN.test(room))throw Error('Convite inválido.');
     this.stopped=false;
     this.onStatus('connecting');
+    const options=await connectionOptions();if(this.stopped)return;
     const broker=asHost?new PeerJS('unop2p-'+room,options):new PeerJS(options);
     this.broker=broker;
     this.deadline('Não foi possível acessar o serviço de conexão. Tente novamente.');
@@ -38,9 +60,9 @@ export class Peer {
       if(this.stopped)return;
       this.clear();
       if(asHost)this.onStatus('waiting');
-      else{this.deadline('A sala não respondeu. Confira se o anfitrião continua com a página aberta.');this.bind(broker.connect('unop2p-'+room,{reliable:true,serialization:'json'}));}
+      else{this.deadline('Não foi possível concluir a conexão direta. Confira se a sala ainda está aberta e tente novamente. Algumas redes exigem TURN.');this.bind(broker.connect('unop2p-'+room,{reliable:true,serialization:'json'}));}
     });
-    broker.on('connection',conn=>{if(this.stopped||!asHost||this.connection){conn.on('open',()=>conn.close());return;}this.bind(conn);this.deadline('Não foi possível conectar o convidado. Tente novamente.');});
+    broker.on('connection',conn=>{if(this.stopped||!asHost||this.connection){conn.on('open',()=>conn.close());return;}this.bind(conn);this.deadline('O convidado não conseguiu conectar. O mesmo link continua disponível.',true);});
     broker.on('error',err=>{
       if(this.stopped||this.isOpen)return;
       const message=err.type==='peer-unavailable'?'Sala não encontrada. Peça ao anfitrião para abrir a sala.':err.type==='unavailable-id'?'Essa sala ainda está em uso. Aguarde um instante e tente novamente.':'Não foi possível estabelecer a conexão. Confira a internet e tente novamente.';

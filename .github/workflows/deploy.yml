@@ -29,6 +29,9 @@ jobs:
         run: |
           if [ "${{ steps.lock.outputs.exists }}" = 'true' ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
       - name: Validate
+        env:
+          VITE_METERED_APP: ${{ vars.VITE_METERED_APP }}
+          VITE_METERED_TURN_KEY: ${{ vars.VITE_METERED_TURN_KEY }}
         run: npm run typecheck && npm run lint && npm test && npm run build
       - name: Install E2E browser
         run: npx playwright install --with-deps chromium

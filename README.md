@@ -32,6 +32,15 @@ npm run build
 
 O anfitrião valida ações e envia somente o estado filtrado de cada cliente. Não é um sistema antitrapaça contra o próprio anfitrião. STUN público não substitui TURN; NATs restritivos podem impedir conexão. PeerJS Cloud é um serviço público e gratuito de sinalização, sem garantia de disponibilidade; a lógica da partida não roda nele. O convite funciona enquanto o anfitrião mantém a sala aberta. A reconexão ao mesmo link é possível enquanto o anfitrião mantém o estado em memória. Não existe armazenamento de partidas em servidor.
 
+## TURN opcional (redes restritivas)
+
+A sinalização do PeerJS Cloud não inclui TURN gratuito. A partida funciona por STUN quando as redes conseguem estabelecer o canal direto. Para ampliar a conectividade sem hospedar um servidor, crie uma credencial no plano gratuito do [Open Relay](https://www.metered.ca/tools/openrelay/). Acesse Settings → Secrets and variables → Actions → Variables no GitHub e configure:
+
+- `VITE_METERED_APP`: subdomínio da aplicação Metered (sem `.metered.live`).
+- `VITE_METERED_TURN_KEY`: somente a API key da credencial TURN, destinada ao uso no frontend, gerada em TURN → Get credential → Show API Key. **Nunca use a Secret Key administrativa.** Essa chave fica visível no bundle estático; monitore a franquia, limite o uso e rotacione a credencial se necessário.
+
+Execute a workflow Pages novamente. A aplicação obtém STUN/TURN no momento de abrir a conexão; se a configuração estiver ausente ou indisponível, usa STUN. O relay, quando necessário, encaminha tráfego WebRTC criptografado. O plano gratuito, seus limites e a disponibilidade são definidos pelo provedor. Veja a [documentação](https://www.metered.ca/docs/turn-server-service/quickstart/).
+
 ## Publicação
 
 Configure GitHub Pages com **GitHub Actions** como origem. A workflow em `.github/workflows/deploy.yml` publica `dist` sob `/unop2p/` a cada push em main.
