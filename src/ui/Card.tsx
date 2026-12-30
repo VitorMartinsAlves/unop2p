@@ -1,4 +1,16 @@
 import type {Card as CardType,Color} from '../game/types';
-const icons:Record<string,string>={skip:'⊘',reverse:'⇄',draw2:'+2',wild:'✦',draw4:'+4'};
-const colors:Record<Color,string>={red:'#f04454',yellow:'#f2b94b',green:'#35c899',blue:'#4d8eff'};
-export default function Card({card,back=false,onClick,disabled=false,selected=false,style}:{card?:CardType;back?:boolean;onClick?:()=>void;disabled?:boolean;selected?:boolean;style?:React.CSSProperties}){const wild=card?.color===null;const label=back?'✦':String(card?.value??'');const symbol=back?'✦':icons[label]??label;return <button type="button" className={'game-card '+(back?'back ':'')+(wild?'wild ':'')+(selected?'selected ':'')} style={{...style,'--card-color':back?'#17131e':wild?'#16141e':colors[card?.color??'red']} as React.CSSProperties} onClick={onClick} disabled={disabled||!onClick} aria-label={back?'Carta virada para baixo':'Carta '+label+(card?.color?' '+card.color:'')}><span className="card-corner">{back?'':symbol}</span><span className="card-oval"><span className="card-symbol">{back?<span className="card-logo">P2P</span>:symbol}</span></span><span className="card-corner corner-bottom">{back?'':symbol}</span></button>}
+export const symbols:Record<string,string>={skip:'⊘',reverse:'⇄',draw2:'+2',wild:'✦',draw4:'+4'};
+const colors:Record<Color,string>={red:'#c93950',yellow:'#e4ad38',green:'#16845f',blue:'#386ec7'};
+const marks:Record<Color,string>={red:'◆',yellow:'●',green:'▲',blue:'■'};
+const names:Record<Color,string>={red:'Vermelho',yellow:'Amarelo',green:'Verde',blue:'Azul'};
+export default function Card({card,back=false,onClick,disabled=false,selected=false,style}:{card?:CardType;back?:boolean;onClick?:()=>void;disabled?:boolean;selected?:boolean;style?:React.CSSProperties}){
+  const wild=card?.color===null;
+  const label=back?'✦':String(card?.value??'');
+  const symbol=back?'✦':symbols[label]??label;
+  const mark=card?.color?marks[card.color]:'✦';
+  return <button type="button" className={'game-card '+(back?'back ':'')+(wild?'wild ':'')+(selected?'selected ':'')} style={{...style,'--card-color':back?'#172b31':wild?'#172531':colors[card?.color??'red']} as React.CSSProperties} onClick={onClick} disabled={disabled||!onClick} aria-label={back?'Carta virada para baixo':'Carta '+label+(card?.color?' '+card.color:'')} title={back?undefined:card?.color?names[card.color]: 'Coringa'}>
+    <span className="card-corner">{!back&&<>{symbol}<small>{mark}</small></>}</span>
+    <span className="card-oval"><span className="card-symbol">{back?<span className="card-logo">✦</span>:symbol}</span></span>
+    <span className="card-corner corner-bottom">{!back&&<>{symbol}<small>{mark}</small></>}</span>
+  </button>
+}
