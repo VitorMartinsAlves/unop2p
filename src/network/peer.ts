@@ -1,9 +1,16 @@
 /// <reference types="vite/client" />
 import PeerJS, {type DataConnection, type PeerOptions} from 'peerjs';
-import type {Action,GameView} from '../game/types';
+import type {Action,GameView,Settings} from '../game/types';
+import {isEmoji,type Emoji,type SeriesLength} from '../game/roomOptions';
+import {isResumeToken} from './roomProfile';
 
-export type RoomMember={name:string;playerId:string|null};
-export type Wire={kind:'action';id:number;action:Action}|{kind:'state';id:number;view:GameView}|{kind:'hello';id:number;name:string}|{kind:'roster';id:number;members:RoomMember[];viewer:string|null;votes:number;needed:number;voting:boolean}|{kind:'vote';id:number};
+export type RoomMember={name:string;playerId:string|null;avatar?:number};
+export type Rematch={ready:string[];total:number;missing:number};
+export type Wire={kind:'action';id:number;action:Action}|{kind:'state';id:number;view:GameView}
+  |{kind:'hello';id:number;name:string;avatar?:number;resumeToken?:string}
+  |{kind:'roster';id:number;members:RoomMember[];viewer:string|null;votes:number;needed:number;voting:boolean;settings?:Settings;seriesLength?:SeriesLength;rematch?:Rematch}
+  |{kind:'vote';id:number}|{kind:'ready';id:number;ready:boolean}
+  |{kind:'react';id:number;emoji:Emoji}|{kind:'reaction';id:number;playerId:string;emoji:Emoji};
 export const ROOM_PATTERN=/^[a-f0-9]{20}$/;
 export function createRoomCode(){return Array.from(crypto.getRandomValues(new Uint8Array(10)),byte=>byte.toString(16).padStart(2,'0')).join('');}
 export function parseRoom(input:string):string|null{
@@ -81,11 +88,18 @@ export class Peer {
       if(this.stopped||this.connections.get(conn.peer)!==conn||!data||typeof data!=='object')return;
       const x=data as Wire;
       if(!Number.isSafeInteger(x.id)||x.id<=0)return;
-      if(x.kind==='hello'&&typeof x.name==='string'&&x.name.length<=24||x.kind==='action'&&x.action&&typeof x.action==='object'||x.kind==='state'&&x.view&&typeof x.view==='object'||x.kind==='roster'&&Array.isArray(x.members)||x.kind==='vote')this.onMessage(x,conn.peer);
+      if(x.kind==='hello'&&typeof x.name==='string'&&x.name.length<=24&&(x.resumeToken===undefined||isResumeToken(x.resumeToken))
+        ||x.kind==='action'&&x.action&&typeof x.action==='object'
+        ||x.kind==='state'&&x.view&&typeof x.view==='object'
+        ||x.kind==='roster'&&Array.isArray(x.members)
+        ||x.kind==='vote'||x.kind==='ready'&&typeof x.ready==='boolean'
+        ||x.kind==='react'&&isEmoji(x.emoji)
+        ||x.kind==='reaction'&&typeof x.playerId==='string'&&/^p[0-3]$/.test(x.playerId)&&isEmoji(x.emoji))this.onMessage(x,conn.peer);
     });
     const lost=()=>{if(this.stopped||this.connections.get(conn.peer)!==conn)return;this.connections.delete(conn.peer);this.clear();conn.close();this.onLeave(conn.peer);if(!this.asHost)this.onStatus('disconnected','Conexão perdida.');};
     conn.on('close',lost);conn.on('error',lost);
   }
   send(message:Wire,target?:string){const connections=target?[this.connections.get(target)]:[...this.connections.values()];let sent=false;for(const conn of connections)if(conn?.open){conn.send(message);sent=true;}if(!sent)throw Error('Conexão P2P indisponível.');}
+  disconnect(id:string){const conn=this.connections.get(id);this.connections.delete(id);conn?.close();}
   close(){this.stopped=true;this.clear();for(const conn of this.connections.values())conn.close();this.connections.clear();this.broker?.destroy();this.broker=null;}
 }
