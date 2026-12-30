@@ -1,5 +1,5 @@
 import {useEffect,useRef} from 'react';
-import type {Card} from '../../game/types';
+import type {Card} from '../game/types';
 import {newSpecial,type SpecialKind} from './specialEvents';
 export type AudioLevels={master:number;effects:number;ambient:number};
 export const DEFAULT_AUDIO:AudioLevels={master:.7,effects:.7,ambient:.22};
