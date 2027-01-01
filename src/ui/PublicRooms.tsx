@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import {openPublicDirectory,type PublicRoom} from '../network/publicRooms';
+import type {PracticeRoom} from '../game/practiceRooms';
 
-type Props={advertisement:PublicRoom|null;onJoin?:(code:string)=>void};
-export default function PublicRooms({advertisement,onJoin}:Props){
+type Props={advertisement:PublicRoom|null;onJoin?:(code:string)=>void;practice?:readonly PracticeRoom[];onPractice?:(room:PracticeRoom)=>void;online?:number};
+export default function PublicRooms({advertisement,onJoin,practice=[],onPractice,online}:Props){
   const current=useRef(advertisement);
   current.current=advertisement;
   const [rooms,setRooms]=useState<PublicRoom[]>([]);
@@ -17,12 +18,16 @@ export default function PublicRooms({advertisement,onJoin}:Props){
   },[]);
   if(!onJoin)return null;
   return <section className="public-rooms" aria-label="Salas públicas">
-    <h3>Salas públicas</h3>
-    <p className="muted">Salas abertas por outros jogadores. A lista pode levar alguns segundos para atualizar.</p>
-    {error?<p role="status">Não foi possível conectar à descoberta de salas. Use um convite.</p>:
-      rooms.length?rooms.map(room=><div className="public-room" key={room.code}>
+    <div className="public-rooms-heading"><h3>Salas públicas</h3>{online!==undefined&&<span className="presence-count"><span className="status-dot"/>{online} online</span>}</div>
+    <p className="muted">Escolha uma mesa pra jogar ou assistir.</p>
+    {error&&<p role="status" className="muted">A descoberta P2P está indisponível. Você ainda pode usar um convite ou jogar nas mesas locais.</p>}
+    {rooms.map(room=><div className="public-room" key={room.code}>
         <div><strong>{room.name}</strong><span>{room.playing?'Partida em andamento · assistir':`${room.players}/4 jogadores`}</span></div>
         <button className="secondary"  onClick={()=>onJoin(room.code)}>Entrar</button>
-      </div>):<p role="status" className="muted">Nenhuma sala disponível por enquanto. Crie uma sala pública ou compartilhe um convite.</p>}
+    </div>)}
+    {onPractice&&practice.map(room=><div className="public-room" key={room.id} data-practice-room data-room-capacity={room.capacity}>
+      <div><strong>{room.name}</strong><span>{room.bots.length}/{room.capacity} jogadores · {room.bots[0].name}</span></div>
+      <button className="secondary" aria-label={`Entrar em ${room.name}`} onClick={()=>onPractice(room)}>Entrar</button>
+    </div>)}
   </section>;
 }

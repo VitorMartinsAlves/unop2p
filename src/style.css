@@ -269,6 +269,7 @@ input[type="checkbox"] { width: 20px; height: 20px; flex: none; cursor: pointer;
 }
 .ready { margin-left: auto; background: var(--pink); }
 .lobby-person:first-child .ready { background: var(--yellow); }
+.room-title { overflow-wrap: anywhere; }
 .avatar-picker { margin-top: 10px; }
 .avatar-picker summary {
   display: flex;
@@ -296,7 +297,25 @@ input[type="checkbox"] { width: 20px; height: 20px; flex: none; cursor: pointer;
 .rule-presets { margin: 8px 0; }
 .room-rules-summary { background: var(--hand-paper, #f8e9ce); margin-top: 14px; padding: 8px 10px; border: 1px solid #d6c7ae; border-radius: 4px; font-size: .85rem; }
 .room-rules-summary ul { display: flex; flex-wrap: wrap; gap: 4px 13px; margin-top: 4px; list-style-position: inside; list-style-type: disc; }
-.avatar-emoji { position: absolute; z-index: 4; top: -14px; right: -12px; padding: 1px 3px; border: 1px solid var(--ink); border-radius: 6px; background: var(--white); font-size: 1rem; line-height: 1.15; pointer-events: none; animation: emote-in .24s ease-out both; }
+.avatar-emoji { position: absolute; z-index: 4; bottom: 72%; right: -18px; width: 43px; height: 43px; border: var(--line); border-radius: 12px 12px 12px 4px; background: var(--white); box-shadow: 2px 2px var(--ink); pointer-events: none; animation: emote-in .25s cubic-bezier(.2,.72,.4,1.32) both; }
+.avatar-emoji svg { display: block; width: 100%; overflow: visible; }
+.avatar-emoji :is(g,path) { transform-box: fill-box; transform-origin: center; }
+.emote-blink { animation: emote-blink 1.32s ease-in-out both; }
+.emote-pupils { animation: emote-glance 1.42s ease-in-out both; }
+.emote-laugh { animation: emote-laugh .38s ease-in-out 3; }
+.tear-left { --drift: -8px; }
+.tear-right { --drift: 8px; }
+.emote-tear { animation: emote-tear .45s .12s ease-out 2 both; }
+.emote-huff { animation: emote-huff .5s ease-in-out 2; }
+.steam-left { --drift: -9px; }
+.steam-right { --drift: 9px; }
+.emote-steam { animation: emote-steam .56s .1s ease-out 2 both; }
+.emote-clap-left { --drift: -4px; --clap-angle: -14deg; }
+.emote-clap-right { --drift: 4px; --clap-angle: 14deg; }
+.emote-clap-left,.emote-clap-right,.emote-clap-marks { animation: emote-clap .39s ease-out 3; }
+.presence-count { display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; border: 1px solid var(--ink); border-radius: 4px; background: var(--white); color: var(--ink); font-size: .75rem; font-weight: 800; white-space: nowrap; }
+.public-rooms-heading,.landing-note { justify-content: space-between; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.landing-note > span:first-child { display: flex; gap: 8px; align-items: center; }
 
 .play-app { display: flex; flex-direction: column; }
 .play-layout {
@@ -577,6 +596,13 @@ input[type="checkbox"] { width: 20px; height: 20px; flex: none; cursor: pointer;
 
 @keyframes avatar-perk { 33% { transform: translateY(-5px) rotate(-8deg) scale(1.1); } 70% { transform: translateY(1px) rotate(4deg); } }
 @keyframes emote-in { from { opacity: 0; transform: translateY(4px) scale(.75); } to { opacity: 1; transform: none; } }
+@keyframes emote-blink { 0%,35%,48%,70%,84%,100% {transform:none} 42%,77% {transform:scaleY(.09)} }
+@keyframes emote-glance { 0%,100% {transform:none} 20%,56% {transform:translateX(-3px)} 65%,86% {transform:translateX(2px)} }
+@keyframes emote-laugh { 35% {transform:translateY(-2px) rotate(-8deg) scale(1.04,.91)} 70% {transform:translateY(1px) rotate(6deg) scale(.98,1.06)} }
+@keyframes emote-tear { from {opacity:1; transform:scale(.66)} to {opacity:0;transform:translate(var(--drift),9px) scale(1.1)} }
+@keyframes emote-huff { 24% {transform:scale(1.05,.91) rotate(-6deg)} 54% {transform:scale(.96,1.05) rotate(5deg)} }
+@keyframes emote-steam { from {opacity:.86;transform:scale(.4)} to {opacity:0;transform:translate(var(--drift),4px) scale(1.2)} }
+@keyframes emote-clap { 0%,100% {transform:translateX(var(--drift,0px)) rotate(var(--clap-angle,0deg));opacity:.72} 46% {transform:none;opacity:1} }
 @keyframes impact-thump {
   0% { transform: scaleY(var(--impact-squash, .92)) scaleX(1.06); }
   34% { transform: translateY(-5px) scaleY(1.04); }
@@ -713,6 +739,7 @@ input[type="checkbox"] { width: 20px; height: 20px; flex: none; cursor: pointer;
   .victory-effects, .motion-layer { display: none; }
   .hero-art .floating-card, .hero-art .hero-card-drift { animation: none !important; }
   .hero-art .hero-deck:hover .game-card { transform: none; }
+  .avatar-emoji, .avatar-emoji * { animation: none !important; }
   .avatar-frame[data-reaction] :is(.avatar-face, .avatar-expression, .avatar-reaction-badge) { animation: none; }
   .avatar-frame[data-reaction] .avatar-face { opacity: 0; }
   .avatar-frame[data-reaction] :is(.avatar-expression, .avatar-reaction-badge) { opacity: 1; }

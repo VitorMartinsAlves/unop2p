@@ -8,7 +8,7 @@ export type RoomMember={name:string;playerId:string|null;avatar?:number};
 export type Rematch={ready:string[];total:number;missing:number};
 export type Wire={kind:'action';id:number;action:Action}|{kind:'state';id:number;view:GameView}
   |{kind:'hello';id:number;name:string;avatar?:number;resumeToken?:string}
-  |{kind:'roster';id:number;members:RoomMember[];viewer:string|null;votes:number;needed:number;voting:boolean;settings?:Settings;seriesLength?:SeriesLength;rematch?:Rematch}
+  |{kind:'roster';id:number;members:RoomMember[];viewer:string|null;votes:number;needed:number;voting:boolean;settings?:Settings;seriesLength?:SeriesLength;rematch?:Rematch;roomTitle?:string}
   |{kind:'vote';id:number}|{kind:'ready';id:number;ready:boolean}
   |{kind:'react';id:number;emoji:Emoji}|{kind:'reaction';id:number;playerId:string;emoji:Emoji};
 export const ROOM_PATTERN=/^[a-f0-9]{20}$/;

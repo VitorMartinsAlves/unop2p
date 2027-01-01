@@ -21,17 +21,18 @@ test('descobre sala pública usando relays reais',async({browser})=>{
   try{
     await host.goto('/unop2p/');await host.getByRole('button',{name:'Jogar com amigos'}).click();
     await host.getByLabel('Seu nome').fill('Mesa teste');
+    await host.getByLabel('Nome da sala (opcional)').fill('Baralho de quarta');
     await host.getByLabel('Mostrar sala publicamente').check();
     await host.getByRole('button',{name:'Criar sala',exact:true}).click();
     await expect(host.getByLabel('Link da sala')).toBeVisible({timeout:15000});
     await guest.goto('/unop2p/');await guest.getByRole('button',{name:'Jogar com amigos'}).click();
-    const listing=guest.locator('.public-room').filter({hasText:'Sala de Mesa teste'});
+    const listing=guest.locator('.public-room').filter({hasText:'Baralho de quarta'});
     await expect(listing).toBeVisible({timeout:90000});
     await listing.getByRole('button',{name:'Entrar'}).click();
     await expect(guest.getByText('Aguardando o anfitrião',{exact:false})).toBeVisible({timeout:20000});
     await host.getByRole('button',{name:'Iniciar partida'}).click();
     await watcher.goto('/unop2p/');await watcher.getByRole('button',{name:'Jogar com amigos'}).click();
-    const live=watcher.locator('.public-room').filter({hasText:'Sala de Mesa teste'});
+    const live=watcher.locator('.public-room').filter({hasText:'Baralho de quarta'});
     await expect(live.getByText('Partida em andamento · assistir')).toBeVisible({timeout:90000});
     await live.getByRole('button',{name:'Entrar'}).click();
     await expect(watcher.getByText('Você está assistindo')).toBeVisible({timeout:20000});
@@ -180,9 +181,10 @@ test('home to bot match',async({page})=>{await page.goto('/unop2p/');await expec
 test('two browsers join by invitation and synchronize real WebRTC game',async({browser})=>{
   test.setTimeout(90000);const host=await browser.newPage();const guest=await browser.newPage();
   try{
-    await host.goto('/unop2p/');await host.getByRole('button',{name:'Jogar com amigos'}).click();await host.getByLabel('Seu nome').fill('Anfitriao');await host.getByRole('button',{name:'Criar sala',exact:true}).click();
+    await host.goto('/unop2p/');await host.getByRole('button',{name:'Jogar com amigos'}).click();await host.getByLabel('Seu nome').fill('Anfitriao');await host.getByLabel('Nome da sala (opcional)').fill('Cartas de sexta');await host.getByRole('button',{name:'Criar sala',exact:true}).click();
     const link=await host.getByLabel('Link da sala').inputValue({timeout:15000});await guest.goto(link);await guest.getByLabel('Seu nome').fill('Convidada');await guest.getByRole('button',{name:'Entrar na sala',exact:true}).click();
     await expect(host.getByText('Sala pronta!')).toBeVisible({timeout:30000});await expect(host.getByText('Convidada',{exact:true})).toBeVisible();await expect(guest.getByText('Aguardando o anfitrião',{exact:false})).toBeVisible({timeout:25000});
+    for(const page of [host,guest])await expect(page.getByText('Cartas de sexta',{exact:true})).toBeVisible();
     await host.getByRole('button',{name:'Iniciar partida'}).click();
     await expect(guest.getByText('RODADA 1')).toBeVisible({timeout:15000});await expect(guest.locator('.hand-cards .game-card')).toHaveCount(7);await expect(host.locator('.hand-cards .game-card')).toHaveCount(7);
     await expect(guest.locator('[data-flight]')).toHaveCount(0);
@@ -357,4 +359,23 @@ test('room links expose social preview without JavaScript',async({request})=>{
     expect(html).toContain('property="og:title"');expect(html).toContain('property="og:description"');expect(html).toContain('property="og:image" content="https://vitormartinsalves.github.io/unop2p/social-preview-v1.jpg"');
   }
   const artwork=await request.get('/unop2p/social-preview-v1.jpg');expect(artwork.ok()).toBe(true);expect(artwork.headers()['content-type']).toContain('image/jpeg');const bytes=await artwork.body();expect(bytes[0]).toBe(255);expect(bytes[1]).toBe(216);expect(bytes.length).toBeLessThan(300000);
+});
+
+test('uma mesa rápida abre no cliente e os emotes têm animações próprias',async({page})=>{
+  await page.goto('/unop2p/');
+  await expect(page.locator('.landing .presence-count')).toHaveText(/^\d+ online$/);
+  await page.getByRole('button',{name:'Jogar com amigos'}).click();
+  const localRooms=page.locator('[data-practice-room]');
+  await expect(localRooms).toHaveCount(4);
+  const titles=await localRooms.locator('strong').allTextContents();
+  expect(new Set(titles).size).toBe(4);
+  expect(titles.every(title=>!title.startsWith('Mesa de '))).toBe(true);
+  await page.locator('[data-practice-room][data-room-capacity="4"]').first().getByRole('button',{name:/Entrar em/}).click();
+  await expect(page.locator('[data-opponent]')).toHaveCount(3);
+  await page.locator('[aria-label="Reagir com emoji"]').click();
+  await page.getByRole('button',{name:'De olho'}).click();
+  await expect(page.locator('.your-badge .emote-blink')).toHaveCSS('animation-name','emote-blink');
+  await page.getByRole('button',{name:'Comprar',exact:true}).click();
+  await expect(page.locator('.turn-banner')).toContainText('Vez de');
+  await expect(page.locator('.last-action')).not.toHaveText('Jogador 1 comprou uma carta.',{timeout:6000});
 });

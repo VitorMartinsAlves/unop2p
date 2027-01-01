@@ -1,10 +1,11 @@
 export type PublicRoom={code:string;name:string;players:number;playing:boolean};
+export const ROOM_NAME_LIMIT=48;
 
 export function readRoomAdvertisement(value:unknown):PublicRoom|null{
   if(!value||typeof value!=='object')return null;
   const room=value as Record<string,unknown>;
   if(typeof room.code!=='string'||!/^[a-f0-9]{20}$/.test(room.code)||
-    typeof room.name!=='string'||!room.name.trim()||room.name.length>48||
+    typeof room.name!=='string'||!room.name.trim()||room.name.length>ROOM_NAME_LIMIT||
     typeof room.players!=='number'||!Number.isInteger(room.players)||room.players<1||room.players>4||
     typeof room.playing!=='boolean')return null;
   return {code:room.code,name:room.name,players:room.players,playing:room.playing};

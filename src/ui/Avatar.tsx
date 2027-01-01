@@ -1,5 +1,6 @@
 import type {CSSProperties} from 'react';
 import type {Emoji} from '../game/roomOptions';
+import AnimatedEmote from './AnimatedEmote';
 
 export const avatarColors=['Amarelo','Rosa','Verde','Azul','Laranja','Turquesa'];
 export const avatarFaces=['Gato','Robô','Estrela','Fantasma'];
@@ -38,8 +39,8 @@ export default function Avatar({id, fallback = 0, reaction, emoji}: {id?: number
       : 'M15 23q2-5 4 0m6 0q2-5 4 0m-11 4q4 7 8 0';
 
   return (
-    <span key={reaction?.key??'idle'} className="avatar-frame" data-reaction={reaction?.kind} aria-hidden="true" style={{'--react-delay':`${reaction?.delay??0}ms`} as CSSProperties}>
-      <svg className="avatar" data-avatar={index} viewBox="0 0 44 44" fill="none" style={{backgroundColor: palette[index % palette.length]}}>
+    <span className="avatar-frame" data-reaction={reaction?.kind} aria-hidden="true" style={{'--react-delay':`${reaction?.delay??0}ms`} as CSSProperties}>
+      <svg key={reaction?.key??'idle'} className="avatar" data-avatar={index} viewBox="0 0 44 44" fill="none" style={{backgroundColor: palette[index % palette.length]}}>
       <g stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
         {face === 0 && <>
           <path d="M10 17l5-9 4 5m6 0 4-5 5 9M9 22c0-7 5-10 13-10s13 3 13 10v4c0 7-5 10-13 10S9 33 9 26z" />
@@ -59,8 +60,8 @@ export default function Avatar({id, fallback = 0, reaction, emoji}: {id?: number
         {reaction&&<path className="avatar-expression" d={expression} />}
       </g>
       </svg>
-      {reaction?.badge&&<span className="avatar-reaction-badge">{reaction.badge}</span>}
-      {emoji&&<span key={emoji.key} className="avatar-emoji">{emoji.value}</span>}
+      {reaction?.badge&&<span key={`reaction-${reaction.key}`} className="avatar-reaction-badge">{reaction.badge}</span>}
+      {emoji&&<AnimatedEmote key={`emoji-${emoji.key}`} value={emoji.value}/>}
     </span>
   );
 }
